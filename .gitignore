@@ -1,0 +1,29 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.crt
+*.local
+# Build output and local data
+/bin/
+/dist/
+/relay
+/relay.exe
+*.test
+*.test.exe
+*.out
+*.prof
+*.log
+/coverage/
+/data/
+/tmp/
+go.work
+go.work.sum
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
