@@ -11,8 +11,11 @@ Synthetic source
         source_events (tenant_id, event_id)   one immutable event binding
     → commit → HTTP receipt
 
+Snapshot → backfill → same intake transaction per event → snapshot_cursors
 GET /v1/tenants/{tenant}/leads/{lead} → scoped lookup of lead_actions
+recheck → provider lookup → review_checks + conditional action update
 
+work or manual send / recover → delivery_attempts + lead_actions ↔ loopback fake CRM
 Separate CLI demo → pure recovery policy → simulated counts
 ```
 
@@ -20,13 +23,25 @@ A lead ID stands in for a source record. No contact details are stored. There is
 
 ### Why there are two keys
 
-Suppose tenant A submits `evt1 → lead7`. The first receipt creates both rows. The same submission returns both existing rows. A different notification `evt2 → lead7` records a new event without scheduling a second create. Reusing `evt1` for `lead9` conflicts. Tenant B can independently use the same IDs. This is database scoping. A trusted identity layer is still needed before any untrusted client can use it.
+Suppose tenant A submits `evt1 → lead7`. The first receipt creates both rows. The same submission returns both existing rows. A different notification `evt2 → lead7` records a new event without scheduling a second create. Reusing `evt1` for `lead9` conflicts. Tenant B can independently use the same IDs. This is database scoping. The optional [HTTP identity](../internal/api/identity.go) binds one bearer credential to a configured tenant. CLI tools remain trusted local processes. Shared use is outside this sandbox.
 
 [Store.Accept](../internal/postgres/store.go) inserts the action and event in a single read-committed transaction. PostgreSQL unique constraints arbitrate concurrent submissions. A separate query checks the winning event binding. Any mismatch rolls back the transaction, including a speculative new action. The receipt is sent after commit. A lost client response can be resolved by resending the same event. Replaying input must never reset a completed or uncertain action.
 
-The initial DDL is embedded from [001_intake.sql](../internal/postgres/001_intake.sql). The migrator takes a transaction-scoped advisory lock and stores a SHA-256 checksum. Treat applied files as immutable. M0 only knows version 1. Add ordered migration handling and a new file before changing the schema.
+The initial DDL is embedded from [001_intake.sql](../internal/postgres/001_intake.sql). The migrator takes a transaction-scoped advisory lock and stores a SHA-256 checksum. Treat applied files as immutable. Migration [002](../internal/postgres/002_delivery.sql) adds the attempt number and history. Migration [003](../internal/postgres/003_queue.sql) adds queue timing, a lease ID and a partial index. Migrations [004](../internal/postgres/004_snapshots.sql) and [005](../internal/postgres/005_review.sql) add snapshot progress and review history. The migrator checks all five files in order in one transaction.
 
-## Planned delivery boundary
+## Reconciliation after missing input
+
+The [file adapter](../internal/snapshot/file.go) reads a bounded immutable export into memory. It provides half-open page ranges over ordered rows. This assumes the export is complete and its IDs agree with the webhook source. The local digest detects changes, but cannot authenticate the publisher or detect omissions from the export.
+
+[Backfill](../internal/relay/backfill.go) pins the byte digest and row count to a tenant and snapshot ID before processing. Position is the count of checkpointed source rows, including duplicates. A subsequent page also reads the previous row. The entire page must match the expected range length and tenant before any intake.
+
+1. Accept each event through the existing transaction. Each success survives independently.
+2. After every receipt succeeds, [advance](../internal/postgres/backfill.go) the cursor only if the identity, digest, total and old position still match. No transaction spans the source read.
+3. On failure, replay from the stored position. A committed prefix remains visible to workers. A lost checkpoint acknowledgement is resolved by reading the cursor again. Overlapping readers may both write receipts, but only one advances from the same position. Event conflicts never reset a lead or advance past the conflicting page.
+
+Completion means all rows reached intake. Delivery and review remain separate. The import never deletes absent leads or interprets a missing source row as CRM evidence.
+
+## Delivery boundary
 
 ```text
 ready ── claim and commit attempt before I/O ──→ uncertain
@@ -35,7 +50,7 @@ uncertain ── settled and proven absent ───────→ ready (bound
 uncertain ── ambiguous or duplicate effect ───→ review
 ```
 
-Only `ready` is written by the current service. The other states are reserved. [Decide](../internal/relay/relay.go) models post-failure evidence. `retry` is a policy output, never a stored state.
+Intake schedules work. Explicit CLI invocations advance it. [Decide](../internal/relay/relay.go) models post-failure evidence. `retry` is recorded as the attempt outcome and returns the action to `ready`.
 
 | Evidence after an uncertain write | Decision |
 | --- | --- |
@@ -45,14 +60,60 @@ Only `ready` is written by the current service. The other states are reserved. [
 
 A lease timeout proves nothing about a provider. A worker can lose its lease while an HTTP request is still in flight. A local fencing token protects ledger updates, but only a provider guarantee can prevent late external side effects. Never use an ordinary negative read as proof of absence. A stable provider idempotency key is useful only under documented scope, expiry and payload rules.
 
-### Next design constraints
+### Claim, send and reconcile
 
-- Claim and persist the attempt atomically. Release database locks before network I/O. Use conditional completion keyed by tenant, action and attempt token.
-- Handle abandoned uncertain attempts through reconciliation. An expired claim cannot simply go back to the send queue.
-- Keep the fake CRM's committed effects independent of Relay's transaction. Expose a restricted lookup to the worker and a separate test oracle for assertions. The fake must allow duplicates for the negative control.
-- A lead never delivered to intake is a different failure. A later milestone compares authoritative source snapshots with the ledger.
+[Claim](../internal/postgres/delivery.go) updates a single ready tenant and lead, increments the attempt number and inserts a UUID token in one PostgreSQL statement. The statement commits before HTTP. A crash at this point leaves an uncertain attempt even if the request never left the host. A second send cannot claim it.
+
+[Worker](../internal/relay/worker.go) accepts a successful create only with proof of one settled match. A lost response leaves the attempt pending. Recovery loads that attempt from PostgreSQL and only reads the provider. It records the evidence source, freshness, settlement, count and decision. Unavailable evidence has a null count. A first proven absence permits one new claim. A second absence goes to review.
+
+Resolution updates an unresolved attempt by tenant, lead, number and token, then the corresponding uncertain action by tenant, lead and current number in the same transaction. Both updates must affect one row or both roll back. An old token or a late answer after resolution cannot replace the newer decision. The queue also checks ownership and the deadline after acquiring the action lock.
+
+### Competing workers
+
+[Take](../internal/postgres/queue.go) selects one due action per invocation within the supplied tenant using `FOR UPDATE SKIP LOCKED`. Ordering by availability, creation time and lead ID lets an unlocked older action precede new arrivals. Permanently locked work has no fairness guarantee. The caller chooses tenants. There is no cross-tenant scheduler.
+
+- For `ready`, create a new attempt. For `uncertain`, retain the existing token and perform lookup only. Both paths install a fresh lease UUID before committing. No database lock spans HTTP.
+- For leased work, `available_at` is the five-second lease deadline on the PostgreSQL clock. An expired owner cannot resolve, even before replacement. Every takeover changes the lease while preserving the provider token. An interrupted lookup may be repeated without increasing the write budget.
+- A settled, current zero on attempt one clears the lease and schedules the second create one second later. For ready work, `available_at` gates both queue and manual sends. A second confirmed absence or inconclusive lookup ends in review.
+- M1 manual sends remain immediately recoverable by manual lookup. Queue workers can pick up unresolved manual attempts after five seconds. Manual recovery cannot override a queue lease. Existing uncertain attempts upgraded from 002 are eligible for lookup immediately.
+- Each CLI worker has a 15-second overall deadline, including database startup. Cancellation can leave a committed intent. The next invocation follows the same lease rules. A late external write remains possible even after local fencing.
+
+[Crash tests](../internal/postgres/crash_test.go) kill a test subprocess at a barrier before the POST or while the fake holds back the committed reply. The parent advances only the test row's deadline. [Queue tests](../internal/postgres/queue_test.go) exercise contention, cancellation, loss of database access and delayed responses. The fake stays outside the worker process.
+
+### Local provider contract
+
+The [adapter](../internal/crm/client.go) sends POST for create or GET for lookup to `/create/{tenant}/{lead}/{token}` on loopback. Requests have a two-second deadline, reject redirects and accept at most 512 response bytes. A valid HTTP 200 body contains four space-separated fields in order.
+
+1. Exact request path, binding the answer to this attempt.
+2. `current` for an authoritative count across this tenant and lead, or `lagging`.
+3. `settled` when no earlier request for this action can still land, or `pending`.
+4. Nonnegative decimal match count.
+
+The [fake](../internal/fakecrm/server.go) permits duplicate creates. The token correlates evidence and provides no remote deduplication. Under this protocol, a new attempt can follow only a settled absence. Unknown tokens and deferred writes are pending. The fake can also explicitly terminate a request without writing. Only that settled negative establishes absence. This requires a truthful provider, all senders following the same ledger protocol and stable provider history across worker restarts. The test oracle can inspect records and release delayed commits independently of the HTTP interface.
+
+## Operator review
+
+A [recheck](../internal/relay/review.go) reads the current reviewed attempt, releases the database connection and uses the worker's lookup policy. The operator supplies a label and cannot supply the result. A fresh verified match permits `done`. A settled zero on attempt one permits a delayed retry. Every other result retains `review`.
+
+[RecordReview](../internal/postgres/review.go) checks tenant, lead, attempt number, token and review state, then writes the action and audit entry in one statement. A rejected audit insert rolls back the state change. The original attempt retains its review outcome. The timeline combines immutable event bindings, attempts, decisions and rechecks. It records committed decisions, not failed commands or authenticated human identities.
+
+### Later work
+
 - PostgreSQL is the only current durable service. A broker would introduce a second durability boundary. Add one only after measuring a bottleneck and defining transactional publication and consumer replay semantics.
 
-## Evidence standard
+## Operational measurements
 
-Compare blind retry and Relay on the same fault trace. Publish expected actions, remote effects, duplicates, missing leads, false completions, review count, time to convergence and test conditions. Keep simulation, local integration, sandbox and externally observed results separate. No cross-system exactly-once guarantee is implied.
+[Stats](../internal/postgres/metrics.go) reads one tenant in one PostgreSQL statement. Each relation is aggregated separately so additional events or rechecks cannot multiply the number of actions. Queue eligibility uses the database statement timestamp. An unavailable decision remains in the historical count after a later successful review. The CLI returns only ledger facts. No migration, background collector or HTTP metrics endpoint is required.
+
+The integration tests use a separate simulator to count committed CRM rows. The worker only sees provider responses and its own ledger. Controlled arrival tests measure time to first claim. A test-only PostgreSQL trigger records the prior lease deadline and takeover timestamp so intentional waits are excluded from overdue lag.
+
+With a disposable test database configured, run the seeded comparison or the longer placement study from the project root.
+
+```sh
+go test -count=1 -v -run TestSeededComparison ./internal/postgres -args '-relay.seed=42'
+go test -count=1 -v -timeout 65m -run '^TestVariableLatency$' ./internal/postgres -args '-relay.seed=42' '-relay.stability'
+```
+
+## Browser demo
+
+The `site` command serves the embedded page and local assets on loopback without opening a database. The intake server mounts the same page. Its three synthetic scenarios call the same Go decision function as the worker. Changing scenarios selects a precomputed result in the browser. The page has no access to tenant records, credentials or delivery controls.

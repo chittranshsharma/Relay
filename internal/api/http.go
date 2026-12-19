@@ -20,8 +20,13 @@ type Store interface {
 	Lookup(context.Context, string, string) (relay.Action, error)
 }
 
-func New(s Store) http.Handler {
+func New(s Store) http.Handler { return routes(s, nil) }
+
+func routes(s Store, identity *identity) http.Handler {
 	mux := http.NewServeMux()
+	site := Site()
+	mux.Handle("GET /{$}", site)
+	mux.Handle("GET /site/", site)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]string{"status": "up"})
 	})
@@ -35,6 +40,9 @@ func New(s Store) http.Handler {
 		respond(w, 200, map[string]string{"status": "ready"})
 	})
 	mux.HandleFunc("POST /v1/tenants/{tenant}/events", func(w http.ResponseWriter, r *http.Request) {
+		if identity != nil && !identity.authorize(w, r) {
+			return
+		}
 		kind, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || kind != "application/json" {
 			fail(w, 415, "expected_json")
@@ -68,6 +76,9 @@ func New(s Store) http.Handler {
 		respond(w, code, result)
 	})
 	mux.HandleFunc("GET /v1/tenants/{tenant}/leads/{lead}", func(w http.ResponseWriter, r *http.Request) {
+		if identity != nil && !identity.authorize(w, r) {
+			return
+		}
 		t, l := r.PathValue("tenant"), r.PathValue("lead")
 		if !relay.ValidID(t) || !relay.ValidID(l) {
 			fail(w, 400, "invalid_identifier")

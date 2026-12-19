@@ -16,6 +16,18 @@ import (
 //go:embed 001_intake.sql
 var intakeSQL string
 
+//go:embed 002_delivery.sql
+var deliverySQL string
+
+//go:embed 003_queue.sql
+var queueSQL string
+
+//go:embed 004_snapshots.sql
+var snapshotsSQL string
+
+//go:embed 005_review.sql
+var reviewSQL string
+
 type Store struct{ Pool *pgxpool.Pool }
 
 func (s Store) Migrate(ctx context.Context) error {
@@ -31,21 +43,24 @@ func (s Store) Migrate(ctx context.Context) error {
         version int PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
 		return err
 	}
-	checksum := fmt.Sprintf("%x", sha256.Sum256([]byte(intakeSQL)))
-	var applied string
-	err = tx.QueryRow(ctx, `SELECT sha256 FROM relay_migrations WHERE version=1`).Scan(&applied)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		if _, err = tx.Exec(ctx, intakeSQL); err != nil {
-			return fmt.Errorf("apply 001: %w", err)
-		}
-		if _, err = tx.Exec(ctx, `INSERT INTO relay_migrations(version,sha256) VALUES(1,$1)`, checksum); err != nil {
+	for i, sql := range []string{intakeSQL, deliverySQL, queueSQL, snapshotsSQL, reviewSQL} {
+		version := i + 1
+		checksum := fmt.Sprintf("%x", sha256.Sum256([]byte(sql)))
+		var applied string
+		err = tx.QueryRow(ctx, `SELECT sha256 FROM relay_migrations WHERE version=$1`, version).Scan(&applied)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			if _, err = tx.Exec(ctx, sql); err != nil {
+				return fmt.Errorf("apply %03d: %w", version, err)
+			}
+			if _, err = tx.Exec(ctx, `INSERT INTO relay_migrations(version,sha256) VALUES($1,$2)`, version, checksum); err != nil {
+				return err
+			}
+		case err != nil:
 			return err
+		case applied != checksum:
+			return fmt.Errorf("migration %03d checksum differs from the applied version", version)
 		}
-	case err != nil:
-		return err
-	case applied != checksum:
-		return errors.New("migration 001 checksum differs from the applied version")
 	}
 	return tx.Commit(ctx)
 }

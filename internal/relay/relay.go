@@ -49,7 +49,7 @@ const (
 	Review Decision = "review"
 )
 
-// Decide is a reference policy, separate from the intake service.
+// Decide evaluates provider evidence for both the simulation and worker.
 // A missing row from an eventually consistent read cannot justify a retry.
 func Decide(e Evidence) Decision {
 	if !e.Authoritative || !e.Settled {

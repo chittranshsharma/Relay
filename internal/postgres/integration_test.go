@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -23,7 +24,7 @@ import (
 
 // Create a private random schema. Never truncate shared tables or run against
 // the application URL implicitly.
-func testStore(t *testing.T) postgres.Store {
+func emptyStore(t *testing.T) postgres.Store {
 	t.Helper()
 	url := os.Getenv("RELAY_TEST_DATABASE_URL")
 	if url == "" {
@@ -64,6 +65,15 @@ func testStore(t *testing.T) postgres.Store {
 	if s.Ready(ctx) == nil {
 		t.Fatal("unmigrated schema looked ready")
 	}
+	return s
+}
+
+func testStore(t *testing.T) postgres.Store {
+	t.Helper()
+	s := emptyStore(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	var err error
 	for range 2 {
 		if err = s.Migrate(ctx); err != nil {
 			t.Fatal(err)
@@ -186,5 +196,91 @@ func TestPostgresOverHTTP(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusOK || a.TenantID != "demo" || a.LeadID != "lead_42" || a.State != "ready" {
 		t.Fatalf("GET returned %d %+v", resp.StatusCode, a)
+	}
+}
+
+func TestUpgrade(t *testing.T) {
+	s := emptyStore(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	applyBaseline(t, s, 1)
+	var err error
+	e := relay.Event{TenantID: "a", LeadID: "l", EventID: "e"}
+	if _, err = s.Accept(ctx, e); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err = s.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, ok, err := s.Claim(ctx, "a", "l")
+	if err != nil || !ok || a.Number != 1 {
+		t.Fatal(a, ok, err)
+	}
+	if r, err := s.Accept(ctx, e); err != nil || r.State != "uncertain" || r.NewEvent || r.NewAction {
+		t.Fatal(r, err)
+	}
+	e.LeadID = "other"
+	if _, err = s.Accept(ctx, e); err != relay.ErrConflict {
+		t.Fatal(err)
+	}
+	if _, err = s.Pool.Exec(ctx, "UPDATE relay_migrations SET sha256='modified' WHERE version=2"); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Migrate(ctx); err == nil || !strings.Contains(err.Error(), "002 checksum") {
+		t.Fatal(err)
+	}
+}
+
+func applyBaseline(t *testing.T, s postgres.Store, versions int) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	if _, err := s.Pool.Exec(ctx, `CREATE TABLE relay_migrations(version int PRIMARY KEY,sha256 text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range []string{"001_intake.sql", "002_delivery.sql", "003_queue.sql", "004_snapshots.sql"}[:versions] {
+		sql, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = s.Pool.Exec(ctx, string(sql)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = s.Pool.Exec(ctx, `INSERT INTO relay_migrations(version,sha256) VALUES($1,$2)`, i+1, fmt.Sprintf("%x", sha256.Sum256(sql))); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestQueueUpgrade(t *testing.T) {
+	s := emptyStore(t)
+	applyBaseline(t, s, 2)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	enqueue(t, s, "a", "l")
+	var token string
+	err := s.Pool.QueryRow(ctx, `WITH claimed AS (
+ UPDATE lead_actions SET state='uncertain',attempt_no=1 WHERE tenant_id='a' AND lead_id='l'
+ RETURNING tenant_id,lead_id,attempt_no)
+ INSERT INTO delivery_attempts(tenant_id,lead_id,attempt_no) SELECT * FROM claimed RETURNING token::text`).Scan(&token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err = s.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, ok, err := s.Take(ctx, "a")
+	if err != nil || !ok || !a.Recover || a.Token != token || a.Number != 1 {
+		t.Fatal(a, ok, err)
+	}
+	if _, err = s.Pool.Exec(ctx, "UPDATE relay_migrations SET sha256='modified' WHERE version=3"); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Migrate(ctx); err == nil || !strings.Contains(err.Error(), "003 checksum") {
+		t.Fatal(err)
 	}
 }

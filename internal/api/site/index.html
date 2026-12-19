@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay — Reliable lead delivery</title>
+<meta name="description" content="Relay is a local Go service that checks whether a CRM saved a lead before retrying a failed delivery.">
+<link rel="stylesheet" href="/site/style.css">
+</head>
+<body id="top">
+<header class="wrap">
+<a class="brand" href="#top"><svg viewBox="0 0 44 34" aria-hidden="true"><path d="M1 3h41L28 30H17l9-17H7zM8 17h12l-5 9z"/></svg>Relay</a>
+<nav><a href="#how">How it works</a><a href="#demo">Demo</a><a href="#start">Quickstart</a></nav>
+<a class="github" href="https://github.com/chittranshsharma/Relay">GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+</header>
+<main>
+<section class="hero wrap">
+<div>
+<h1>Deliver leads.<br><em>Skip duplicates.</em></h1>
+<p>Relay sends form leads to your CRM. If the reply gets lost, it checks whether the lead was saved before trying again.</p>
+<div class="actions"><a class="primary" href="#demo">Try the demo <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v19M4 13l8 8 8-8"/></svg></a><a href="#start">Run locally</a></div>
+</div>
+<img src="/site/courier.png" alt="Blue carrier pigeon delivering a single orange envelope">
+</section>
+<section class="demo" id="demo">
+<div class="wrap grid">
+<div><h2>Lost the reply?</h2><p>Choose what happened behind the scenes. Compare a blind retry with Relay’s decision in a simulated CRM.</p>
+<fieldset><legend>Simulated outcome</legend>
+{{range $i,$s := .}}
+<label><input type="radio" name="case" value="{{$s.Decision}}" {{if eq $i 0}}checked{{end}}>
+{{if eq $s.Decision "done"}}The CRM saved the lead{{else if eq $s.Decision "retry"}}The write never landed{{else}}The lookup is unavailable{{end}}</label>
+{{end}}
+</fieldset></div>
+<div class="receipt" aria-live="polite">
+<div class="slip"><strong>Delivery receipt</strong><span>SIMULATION</span></div>
+{{range .}}
+<article class="{{.Decision}}">
+<div class="line">Blind retry <b>{{.Blind}} {{if eq .Blind 1}}record{{else}}records{{end}}</b></div>
+<div class="line">With Relay <b>{{.Rows}} record</b></div>
+{{if eq .Decision "done"}}<h3>Confirmed by lookup</h3><p>The CRM confirms one match. Relay marks the delivery complete without another write.</p>
+{{else if eq .Decision "retry"}}<h3>Safe to retry once</h3><p>The CRM confirms nothing was saved and the first write can no longer land. One retry succeeds here.</p>
+{{else}}<h3>Held for review</h3><p>Only the simulator knows one record exists. Relay can’t verify the result, so it stops and requests a review.</p>{{end}}
+</article>{{end}}
+</div></div>
+</section>
+<section id="how" class="wrap grid">
+<h2>How it works</h2>
+<ol>
+<li><h3>Record the request</h3><p>Relay stores each webhook in PostgreSQL. Repeat events for the same lead share one delivery within a tenant.</p></li>
+<li><h3>Check before resending</h3><p>A worker records its intent before contacting the CRM. If the reply disappears, a replacement worker can look up the original attempt.</p></li>
+<li><h3>Keep uncertainty visible</h3><p>A verified match completes delivery. Only a confirmed absence with no pending write permits a retry. Anything unclear goes to review.</p></li>
+</ol>
+</section>
+<section id="start"><div class="wrap grid">
+<h2>Run Relay locally</h2>
+<div><p>With Git and Go 1.26 installed, run the same simulation in your terminal. No database or CRM account required.</p>
+<pre tabindex="0"><code>git clone https://github.com/chittranshsharma/Relay.git
+cd Relay
+go run ./cmd/relay demo</code></pre>
+<p>Relay currently uses a local CRM simulator. To try durable delivery, follow the <a href="https://github.com/chittranshsharma/Relay#run-the-intake-api">PostgreSQL setup</a>.</p></div>
+</div></section>
+</main>
+<footer class="wrap"><a href="#top">Relay</a><a href="https://github.com/chittranshsharma/Relay#roadmap">Roadmap</a></footer>
+</body></html>

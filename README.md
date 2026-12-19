@@ -1,33 +1,31 @@
 # Relay
 
-**Recover a lead when the CRM saves it but the reply never arrives.**
+Relay is a local Go service for getting form leads into a CRM. If the CRM saves a lead but its reply disappears, a blind retry can create a duplicate. Relay checks for evidence before writing again and flags uncertain cases for review.
 
-A form submission can be delivered twice. A CRM can commit a write before a timeout. Relay separates the event it received, the business action it owes, and the evidence that an external change happened.
+![Relay landing page with a blue carrier pigeon delivering a letter](docs/preview.png)
 
-**Current milestone · M0 — durable intake.** The Go API accepts synthetic IDs, deduplicates them and persists pending actions in PostgreSQL. A separate simulation illustrates how recovery should work. The API stops at `ready`. No worker sends anything to a CRM yet.
+## Try the browser demo
 
-[Continue on another computer](CONTEXT.md) · [Master prompt](MASTER_PROMPT.md) · [Agent instructions](AGENTS.md) · [Design](docs/ARCHITECTURE.md) · [Milestones](docs/ROADMAP.md)
-
-## First run
-
-Use Go 1.26.x. From the repository root, run the following in PowerShell, Bash or another shell. The first run downloads Go modules. The demo and unit tests need no running services or API keys.
+With Git and Go 1.26 installed, run the following in a terminal.
 
 ```sh
-go mod download
-go mod verify
-go run ./cmd/relay demo
-go test -count=1 -v ./...
+git clone https://github.com/chittranshsharma/Relay.git
+cd Relay
+go run ./cmd/relay site
 ```
 
-The simulation shows three possible outcomes after a missing acknowledgement.
+Open [127.0.0.1:8080](http://127.0.0.1:8080). Choose what happened to the original write and compare a blind retry with Relay’s decision. The demo uses the same recovery policy as the worker, with synthetic CRM responses. It runs without PostgreSQL, API keys or a JavaScript build. Press Ctrl+C before starting the API on the same port.
 
-| What the simulator knows | Blind retry | Relay decision | Final simulated rows |
-| --- | ---: | --- | ---: |
-| The first write committed | 2 rows | Mark done after verification | 1 |
-| No write occurred and none can arrive later | 1 row | Retry after verification | 1 |
-| A write committed but lookup is unavailable | 2 rows | Hold for review | 1 |
+For a terminal-only comparison, run `go run ./cmd/relay demo`.
 
-The worker in the scenario only sees the evidence available to it. The simulator can see every row. These are illustrative results. For real database coverage follow the next steps.
+## Roadmap
+
+- **Available locally** — interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review and tenant statistics. The destination is a loopback CRM simulator.
+- **Next** — a browser delivery inbox with filters, lead timelines and evidence for each decision.
+- **Then** — authenticated operator review, audited rechecks and a continuously running worker.
+- **Later** — validate a real CRM’s lookup guarantees in a sandbox before allowing external writes.
+
+Read the [architecture guide](docs/ARCHITECTURE.md) for the limits of recovery and the tenant model.
 
 ## Run the intake API
 
@@ -73,10 +71,125 @@ In a fresh database expect `202` and then `200`. The second receipt is:
 
 The database persists between runs. If this example already exists, both responses will be `200`. Change the tenant in the URL to try a fresh namespace. Stop the API with Ctrl+C. Use `docker compose stop db` to stop the database and keep its volume.
 
+## Reproduce a lost acknowledgement
+
+For a repeatable comparison, set `RELAY_TEST_DATABASE_URL` as described under [Verification](#verification). Run this from the repository root. Check for PASS on both subtests because a missing URL causes skips.
+
+```sh
+go test -count=1 -v -run TestLostReply ./internal/postgres
+```
+
+Each subtest starts with its own schema and loopback servers. Two copies of the event create one action. The CRM commits the first write and drops the reply. A blind second POST outside the ledger produces **two CRM rows** and leaves the action uncertain. Reconstructing the worker and running recovery twice produces **one CRM row**, one ledger attempt and a `done` action. The test reads the fake's independent row count.
+
+To try separate worker processes, follow the intake example above with a fresh tenant and a migrated database. Keep PostgreSQL running. Start the fake in another terminal and leave it running throughout recovery.
+
+```sh
+go run ./cmd/relay fake-crm
+```
+
+The fake listens on `127.0.0.1:18081`, drops only the first create reply per process and loses its records on exit. Use the same application database as intake. Substitute your tenant for `demo` if needed.
+
+```sh
+go run ./cmd/relay send demo lead_42
+go run ./cmd/relay recover demo lead_42
+go run ./cmd/relay recover demo lead_42
+```
+
+Expect `uncertain`, `done`, `done`. Each command prints the stored state. In this manual workflow, `send` issues a POST only from `ready`. Recovery uses a lookup. A settled, authoritative zero can enable one more manual send. Missing proof or an exhausted retry budget leads to `review`. Stop the fake with Ctrl+C. Use a fresh tenant and restart the fake for another run.
+
+## Run competing workers
+
+Run `go run ./cmd/relay migrate` to apply migration 003. Use the intake example with tenant `queue_demo` and a fresh fake CRM. Keep the same fake running. Run the following command in one or more terminals sharing the application database.
+
+```sh
+go run ./cmd/relay work queue_demo
+```
+
+Each invocation processes at most one due action for that tenant. The first create loses its reply and prints `lead_42 uncertain`. With no other work, another invocation within five seconds prints `idle`. Run it again after five seconds for `lead_42 done`. Further invocations print `idle`. A worker can skip a row another worker has locked. Idle only means no work was claimable at that instant.
+
+Use `work` for subsequent passes on queue-owned attempts. Manual `recover` leaves those attempts alone. After a proven absence the queue delays the only permitted retry by one second. A `review` action requires investigation and stays out of the queue. No background process schedules invocations.
+
+With `RELAY_TEST_DATABASE_URL` configured, run the crash and contention scenarios independently of the CLI servers.
+
+```sh
+go test -count=1 -v -run 'TestWorkerCrash|TestLeaseFence|TestLateWorkerReply|TestQueue' ./internal/postgres
+```
+
+| Worker killed at | CRM POSTs | Committed rows | After recovery |
+| --- | ---: | ---: | --- |
+| Claim committed, before send | 0 | 0 | `review` |
+| CRM committed, before reply | 1 | 1 | `done` |
+
+The parent test knows where it killed the child. The replacement worker only has the ledger and provider lookup. An unknown token cannot prove that no request is still in flight.
+
+## Backfill a missing webhook
+
+With PostgreSQL running, submit only the [sample event](examples/event.json) through intake for tenant `demo`. Leave the fake CRM stopped for this example. The [snapshot](examples/snapshot.csv) contains that event, two missing events and a duplicate. Run these commands against the same database.
+
+```sh
+go run ./cmd/relay migrate
+go run ./cmd/relay backfill demo examples/snapshot.csv
+go run ./cmd/relay backfill demo examples/snapshot.csv
+go run ./cmd/relay backfill demo examples/snapshot.csv
+```
+
+| Pass | Cursor | Records scanned | New actions | Complete |
+| --- | ---: | ---: | ---: | --- |
+| First | 2 | 2 | 1 | No |
+| Second | 4 | 3 | 1 | Yes |
+| Replay | 4 | 0 | 0 | Yes |
+
+Each invocation processes up to two new positions and overlaps one prior record. Repeat until `complete=true`. New actions enter `ready`. Backfill sends no CRM requests. Counts reflect this invocation, so a restarted page can report zero new actions after a crash.
+
+Use a synthetic file up to 1 MiB. Line one contains `tenant_id,snapshot_id`. Each subsequent line contains `event_id,lead_id` using the original webhook IDs. Only unquoted identifiers are supported. Keep the file byte-identical for a given tenant and snapshot ID. Give a corrected export a new snapshot ID. Binding conflicts stop checkpoint advancement and require investigation. A concurrent cursor change can be retried with the same file.
+
+## Inspect and recheck a review
+
+After the example above, with the fake still stopped, simulate an unavailable provider.
+
+```sh
+go run ./cmd/relay send demo lead_43
+go run ./cmd/relay recover demo lead_43
+go run ./cmd/relay recheck demo lead_43 operator_1
+go run ./cmd/relay timeline demo lead_43
+```
+
+Expect `uncertain`, `review`, `review`, then a JSON timeline with intake, attempt, original decision and operator recheck. The operator ID is a local label. A recheck only reads provider evidence and records its decision. One verified match closes the case. A settled authoritative zero can schedule one retry within budget. Inconclusive cases remain in review. An unknown token stays inconclusive even if a new fake starts.
+
+Run the restart and late-commit scenarios with `RELAY_TEST_DATABASE_URL` set.
+
+```sh
+go test -count=1 -v -run 'Backfill|Snapshot|Recheck|Review' ./internal/postgres
+```
+
+## Inspect tenant operations
+
+After migration, query the application database from a trusted local terminal. Neither command sends CRM requests.
+
+```sh
+go run ./cmd/relay stats demo
+go run ./cmd/relay timeline demo lead_43
+```
+
+`stats` prints one JSON snapshot for the requested tenant. Use an existing lead ID for `timeline`.
+
+| Fields | Meaning |
+| --- | --- |
+| `events`, `actions` | Unique event bindings and intended creates |
+| `ready`, `uncertain`, `done`, `review` | Current action counts |
+| `due_send`, `due_lookup` | Ready or uncertain actions whose queue deadline has passed. A row may still be locked |
+| `attempts`, `second_attempts` | Durable send intents and the subset on attempt two |
+| `lookup_done` | Confirmations from recovery or operator lookup |
+| `unavailable_decisions`, `rechecks` | Historical unavailable evidence decisions and total operator rechecks |
+| `open_snapshots`, `remaining_snapshot_rows` | Incomplete exports and positions remaining, including possible duplicates |
+
+The ledger cannot count independent CRM effects. Only the synthetic comparison has access to the provider’s committed rows.
+
 ## HTTP contract
 
 | Request | Meaning |
 | --- | --- |
+| `GET /` | Public explanation and synthetic demo, also available with `site` |
 | `GET /healthz` | Process liveness |
 | `GET /readyz` | Database and intake tables reachable, otherwise `503` |
 | `POST /v1/tenants/{tenant}/events` | Accept one JSON object containing exactly `event_id` and `lead_id` |
@@ -89,7 +202,9 @@ IDs use 1–64 ASCII letters, digits, hyphens or underscores. Use `application/j
 - `409` rejects an event ID already bound to a different lead in this tenant. No partial action survives.
 - `503` means persistence could not be confirmed. Replay the **same IDs** to resolve the outcome.
 
-**Local sandbox only.** HTTP listens on `127.0.0.1:8080`. Compose publishes PostgreSQL on `127.0.0.1:55432` with throwaway credentials. The default application URL matches the example below. Anyone with local access can choose a tenant. There is no authentication, authorization or signature verification. Use synthetic identifiers and keep both ports private.
+**Local sandbox only.** HTTP listens on `127.0.0.1:8080`. Compose publishes PostgreSQL on `127.0.0.1:55432` with throwaway credentials. The default application URL matches the example below. By default anyone with local access can choose a tenant. Use synthetic identifiers and keep all ports private.
+
+To restrict HTTP intake and lead status to one tenant, configure both `RELAY_HTTP_TENANT` and `RELAY_HTTP_TOKEN` before starting `serve`. Use a random 32–64 character token from the same alphabet as IDs. Supply it as a Bearer credential in the Authorization header. Missing or incorrect credentials return `401`. A valid credential for another tenant returns `403`. Partial or invalid configuration prevents startup. Health probes remain open. This option does not authenticate local CLI operators or verify webhook signatures. Keep the sandbox private.
 
 ## Verification
 
@@ -114,4 +229,4 @@ go vet ./...
 go test -count=1 -v ./...
 ```
 
-Formatting and tidy checks should produce no diff. Look for `TestPostgresIntake`, `TestPostgresOverHTTP` and `TestPostgresRejectsEditedMigration` to pass. The [Linux CI workflow](.github/workflows/verify.yml) also runs the race detector. See [the next milestone](docs/ROADMAP.md) for the first worker and failure tests.
+Formatting and tidy checks should produce no diff. Look for `TestPostgresIntake`, `TestPostgresOverHTTP` and `TestPostgresRejectsEditedMigration` to pass. The [Linux CI workflow](.github/workflows/verify.yml) also runs the race detector. Run `go test -race -count=1 ./...` locally where supported.

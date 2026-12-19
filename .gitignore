@@ -27,3 +27,18 @@ go.work.sum
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local handoffs and experiment notebooks
+/AGENTS.md
+/CONTEXT.md
+/MASTER_PROMPT.md
+/docs/ARRIVALS.md
+/docs/EVIDENCE.md
+/docs/LATENCY.md
+/docs/ORDER.md
+/docs/PLACEMENT.md
+/docs/RANKING.md
+/docs/REPEATS.md
+/docs/ROADMAP.md
+/docs/STABILITY.md
+/docs/SUSTAINED.md
