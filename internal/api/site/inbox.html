@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Delivery inbox · Relay</title>
+    <link rel="stylesheet" href="/site/inbox.css" />
+    <script src="/site/inbox.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="/"
+          ><svg viewBox="0 0 44 34" aria-hidden="true">
+            <path d="M1 3h41L28 30H17l9-17H7zM8 17h12l-5 9z" /></svg
+          >Relay</a
+        >
+        <button id="switch">
+          Workspace <strong id="workspace">demo</strong> ▾
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="heading bar">
+        <h1>Delivery inbox</h1>
+        <button id="refresh">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 11a8 8 0 1 0-1 5M20 4v7h-7" /></svg
+          >Refresh
+        </button>
+      </div>
+      <div id="filters" role="group" aria-label="Delivery status"></div>
+      <div class="bar tools">
+        <label
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" /></svg
+          ><input
+            id="search"
+            type="search"
+            aria-label="Search lead IDs"
+            maxlength="64"
+            placeholder="Search lead IDs"
+        /></label>
+        <span id="stamp"></span>
+      </div>
+      <div class="sheet">
+        <div class="row headings">
+          <span>Lead ID</span><span>Status</span><span>Attempts</span
+          ><span>Received</span>
+        </div>
+        <div id="rows"></div>
+        <div id="notice" role="status"></div>
+        <div class="bar pagination">
+          <span id="range"></span>
+          <div>
+            <button id="back">Previous</button> <button id="next">Next</button>
+          </div>
+        </div>
+      </div>
+      <p class="hint">
+        Read-only view · Refresh to see new deliveries and worker decisions.
+      </p>
+    </main>
+    <dialog id="connect" aria-labelledby="connectTitle">
+      <div class="bar">
+        <h2 id="connectTitle">Open workspace</h2>
+        <button data-close>Close</button>
+      </div>
+      <form id="credentials">
+        <label
+          >Tenant ID<input
+            id="tenant"
+            required
+            maxlength="64"
+            pattern="[a-zA-Z0-9_\-]+"
+            value="demo"
+        /></label>
+        <label
+          >Bearer token, if configured<input
+            type="password"
+            id="token"
+            autocomplete="off"
+            maxlength="64"
+        /></label>
+        <p>
+          Use the tenant and token configured on your local server. The token
+          stays in this tab until reload.
+        </p>
+        <button class="primary">Open inbox</button>
+      </form>
+    </dialog>
+    <dialog id="detail" aria-labelledby="lead">
+      <div class="bar">
+        <span>Delivery timeline</span><button data-close>Close</button>
+      </div>
+      <h2 id="lead"></h2>
+      <div id="history" aria-live="polite"></div>
+    </dialog>
+  </body>
+</html>

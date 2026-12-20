@@ -117,3 +117,9 @@ go test -count=1 -v -timeout 65m -run '^TestVariableLatency$' ./internal/postgre
 ## Browser demo
 
 The `site` command serves the embedded page and local assets on loopback without opening a database. The intake server mounts the same page. Its three synthetic scenarios call the same Go decision function as the worker. Changing scenarios selects a precomputed result in the browser. The page has no access to tenant records, credentials or delivery controls.
+
+## Delivery inbox
+
+The intake server serves a read-only inbox at `/dashboard`. The HTML and assets are public on loopback. Both data routes enforce the same optional tenant credential as intake. The browser holds the token in memory and sends it in the Authorization header. Without authentication, any local client can select any tenant. Use synthetic data only.
+
+The [inbox query](../internal/postgres/inbox.go) reads a tenant’s actions in one statement. Search is a literal case-insensitive lead ID substring. Counts reflect the search before filtering by state. Pages sort by creation time descending and break ties by lead ID. A refresh or a page change takes a new snapshot, so concurrent arrivals can shift offsets. The timeline reuses the CLI query and excludes provider tokens. The browser cannot trigger a send or recheck.

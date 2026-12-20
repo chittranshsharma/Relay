@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -155,7 +156,15 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return serve(ctx, "127.0.0.1:8080", "local intake", handler)
+	port := os.Getenv("RELAY_HTTP_PORT")
+	if port == "" {
+		port = "8080"
+	}
+	n, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || n == 0 {
+		return errors.New("RELAY_HTTP_PORT must be 1–65535")
+	}
+	return serve(ctx, "127.0.0.1:"+port, "local intake", handler)
 }
 
 func backfill(ctx context.Context, store relay.IntakeLedger, tenant, path string) error {

@@ -20,9 +20,9 @@ For a terminal-only comparison, run `go run ./cmd/relay demo`.
 
 ## Roadmap
 
-- **Available locally** — interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review and tenant statistics. The destination is a loopback CRM simulator.
-- **Next** — a browser delivery inbox with filters, lead timelines and evidence for each decision.
-- **Then** — authenticated operator review, audited rechecks and a continuously running worker.
+- **Available locally** — interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review, tenant statistics and a browser delivery inbox. The destination is a loopback CRM simulator.
+- **Next** — authenticated operator review and audited rechecks from the inbox.
+- **Then** — a continuously running worker with graceful shutdown.
 - **Later** — validate a real CRM’s lookup guarantees in a sandbox before allowing external writes.
 
 Read the [architecture guide](docs/ARCHITECTURE.md) for the limits of recovery and the tenant model.
@@ -36,6 +36,10 @@ docker compose up -d --wait db
 go run ./cmd/relay migrate
 go run ./cmd/relay serve
 ```
+
+Open [the delivery inbox](http://127.0.0.1:8080/dashboard). It starts in the `demo` tenant. A fresh database will be empty. If port 8080 is busy, set `RELAY_HTTP_PORT` before starting `serve` and use that port throughout the examples. The standalone `site` command only serves the synthetic demo.
+
+![Delivery inbox showing synthetic leads in all four states](docs/inbox.png)
 
 Leave that terminal open. In a second terminal at the repository root, send the sample event twice.
 
@@ -62,6 +66,8 @@ for i in 1 2; do
 done
 curl -fsS "$base/v1/tenants/demo/leads/lead_42"
 ```
+
+Click **Refresh** in the inbox after sending the events. Filter by **Queued**, search for `lead_42`, then open the row to see the original event. Follow the [lost acknowledgement walkthrough](#reproduce-a-lost-acknowledgement) to see write attempts and recovery decisions. The inbox is read-only. Select the workspace at the top to change tenant or enter a configured bearer token. Reloading clears the token.
 
 In a fresh database expect `202` and then `200`. The second receipt is:
 
@@ -190,6 +196,9 @@ The ledger cannot count independent CRM effects. Only the synthetic comparison h
 | Request | Meaning |
 | --- | --- |
 | `GET /` | Public explanation and synthetic demo, also available with `site` |
+| `GET /dashboard` | Delivery inbox on the intake server |
+| `GET /v1/tenants/{tenant}/deliveries` | Search by lead ID substring with `q`, filter by `state` and use `page` starting at 1. Returns 25 actions per page and counts across matching states. |
+| `GET /v1/tenants/{tenant}/leads/{lead}/timeline` | Events, attempts, decisions and rechecks in time order |
 | `GET /healthz` | Process liveness |
 | `GET /readyz` | Database and intake tables reachable, otherwise `503` |
 | `POST /v1/tenants/{tenant}/events` | Accept one JSON object containing exactly `event_id` and `lead_id` |
@@ -204,7 +213,7 @@ IDs use 1–64 ASCII letters, digits, hyphens or underscores. Use `application/j
 
 **Local sandbox only.** HTTP listens on `127.0.0.1:8080`. Compose publishes PostgreSQL on `127.0.0.1:55432` with throwaway credentials. The default application URL matches the example below. By default anyone with local access can choose a tenant. Use synthetic identifiers and keep all ports private.
 
-To restrict HTTP intake and lead status to one tenant, configure both `RELAY_HTTP_TENANT` and `RELAY_HTTP_TOKEN` before starting `serve`. Use a random 32–64 character token from the same alphabet as IDs. Supply it as a Bearer credential in the Authorization header. Missing or incorrect credentials return `401`. A valid credential for another tenant returns `403`. Partial or invalid configuration prevents startup. Health probes remain open. This option does not authenticate local CLI operators or verify webhook signatures. Keep the sandbox private.
+To restrict HTTP intake, status, inbox data and timelines to one tenant, configure both `RELAY_HTTP_TENANT` and `RELAY_HTTP_TOKEN` before starting `serve`. Use a random 32–64 character token from the same alphabet as IDs. Supply it as a Bearer credential in the Authorization header. Missing or incorrect credentials return `401`. A valid credential for another tenant returns `403`. Partial or invalid configuration prevents startup. Health probes remain open. This option does not authenticate local CLI operators or verify webhook signatures. Keep the sandbox private.
 
 ## Verification
 

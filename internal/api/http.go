@@ -24,7 +24,11 @@ func New(s Store) http.Handler { return routes(s, nil) }
 
 func routes(s Store, identity *identity) http.Handler {
 	mux := http.NewServeMux()
-	site := Site()
+	reader, ok := s.(inboxReader)
+	if ok {
+		registerInbox(mux, reader, identity)
+	}
+	site := newSite(ok)
 	mux.Handle("GET /{$}", site)
 	mux.Handle("GET /site/", site)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
