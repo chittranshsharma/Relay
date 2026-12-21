@@ -47,7 +47,11 @@ def verify(engine):
             ["id,email\nsecret,a@example.org\nb,b@example.org", "email\n" + match]
         ):
             page.locator("#files input[type=file]").nth(i).set_input_files(
-                {"name": "hidden.csv", "mimeType": "text/csv", "buffer": content.encode()}
+                {
+                    "name": "hidden.csv",
+                    "mimeType": "text/csv",
+                    "buffer": content.encode(),
+                }
             )
         page.wait_for_selector(".source:nth-child(2) select")
         page.click("#run")
@@ -109,6 +113,42 @@ def verify(engine):
     assert page.input_value("#clientName") == "Birch"
     assert not page.input_value("#agencyName") and not page.is_visible("#mark")
     assert not page.input_value("#dealValue")
+    page.click("#workspaceOpen")
+    page.click("#backups summary")
+    phrase = "synthetic demo phrase"
+    page.fill("#passphrase", phrase)
+    with page.expect_download() as dl:
+        page.click("#exportBackup")
+    raw = dl.value.path().read_bytes()
+    assert b"Studio One" not in raw and b"Aster" not in raw
+    for data, password in [
+        (raw, phrase + "x"),
+        (raw[:-1] + bytes([raw[-1] ^ 1]), phrase),
+    ]:
+        page.fill("#passphrase", password)
+        page.locator("#backupFile").set_input_files(
+            {
+                "name": "bad.relay",
+                "mimeType": "application/octet-stream",
+                "buffer": data,
+            }
+        )
+        page.click("#restore")
+        expect(page.locator("#backupStatus")).to_contain_text("Cannot unlock")
+        assert len(records()) == 2
+    page.fill("#passphrase", phrase)
+    page.locator("#backupFile").set_input_files(dl.value.path())
+    page.click("#restore")
+    expect(page.locator("#backupStatus")).to_contain_text("Restored 2")
+    expect(page.locator("#clients button")).to_have_count(4)
+    assert any(
+        c["name"] == "Aster (copy 1)" and c["hasLogo"] and len(c["history"]) == 2
+        for c in records()
+    )
+    for name in ["Aster (copy 1)", "Birch (copy 1)"]:
+        page.get_by_role("button", name=name, exact=True).click()
+        page.click("#deleteClient")
+        expect(page.get_by_role("button", name=name, exact=True)).to_have_count(0)
     assert not requests, requests
     page.unroute("**/*")
     page.goto(URL)

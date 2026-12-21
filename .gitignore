@@ -43,3 +43,6 @@ Thumbs.db
 /docs/ROADMAP.md
 /docs/STABILITY.md
 /docs/SUSTAINED.md
+
+# Private agency workspace exports
+*.relay

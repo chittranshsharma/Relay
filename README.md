@@ -1,8 +1,34 @@
 # Relay
 
-Relay compares lead submissions with CRM exports in your browser. Find missing contacts, possible duplicates and slow handoffs, then download a review list without customer details. The separate Go delivery engine demonstrates how to recover safely when a CRM reply disappears.
+**Find the leads your CRM missed.** Compare form submissions with CRM exports, investigate gaps and share a client-ready report. The audit runs in your browser.
 
-![Relay landing page with a blue carrier pigeon delivering a letter](docs/preview.png)
+[**Launch the public beta**](https://relay-lead-audit.vercel.app/audit) · [Sample report](https://relay-lead-audit.vercel.app/audit#sample) · [Compare audits](https://relay-lead-audit.vercel.app/audit#compare) · [Agency workspace](https://relay-lead-audit.vercel.app/audit#workspace)
+
+![Relay landing page](docs/preview.png)
+
+## Try it in two minutes
+
+1. Open [the audit](https://relay-lead-audit.vercel.app/audit) and expand **First audit? Practice with example CSVs**. Download Submissions, Contacts and Opportunities.
+2. Choose those files in order. Keep the suggested mappings and run the audit. Four of six synthetic submissions need review. One has no match, one matches multiple contacts, one arrived late and one lacks both an owner and an opportunity.
+3. Choose **Keep this audit & continue**. Reuse Submissions and Opportunities with **Later contacts**. Look for one recovered lead, one new leak and three recurring issues. Pick **Create PDF report** to brief a client.
+
+## What ships
+
+| Browser beta | Local engineering sandbox |
+| --- | --- |
+| CSV and TSV matching, coverage checks, comparisons | Go and PostgreSQL delivery ledger |
+| Client profiles, trend charts, encrypted backups | Crash recovery, webhook backfill, tenant-scoped inbox |
+| Branded PDF reports and optional revenue scenarios | Fault injection against a simulated CRM |
+
+[Architecture](docs/ARCHITECTURE.md) · [Export checklist](#export-checklist) · [Run locally](#run-a-free-lead-leak-audit) · [Verification](#verification)
+
+## Privacy and backups
+
+Vercel serves static files and receives normal page requests. Relay processes CSVs, logos, comparisons and reports locally. No analytics, CRM credentials or AI service are required. A missing match only describes the supplied files. Verify the live CRM before creating records.
+
+In **Agency workspace**, expand **Back up or restore this workspace**. Use a strong unique passphrase of at least 12 characters. The encrypted download contains saved profiles, logos and dated totals. Keep the passphrase separately. There is no password reset. To move between browsers or from localhost to the beta, select the backup on the destination and restore it with the same passphrase. Existing names receive numbered copies. Files are limited to 32 MiB.
+
+Encryption protects downloaded backups. Local IndexedDB records remain readable by anyone using the same browser profile. Clearing site data deletes them. Protect exported CSV and PDF files separately.
 
 ## Run a free lead leak audit
 
@@ -75,6 +101,10 @@ These English column layouts are covered by synthetic tests. Account permissions
 | [Pipedrive](https://support.pipedrive.com/en/article/updating-pipedrive-data-with-a-spreadsheet) people | Person - ID, Person - Email (Work), Person - Phone (Mobile), Person - Owner, Person - Add time | Include Person - ID in the deals file |
 
 A deal name or deal ID cannot substitute for a contact ID. Use the same ID representation in both exports, including Salesforce ID length. Only map the CRM source lead ID if it came from the same form system. Include country codes consistently. For dates without a time zone, enter the export’s UTC offset and select day or month first as appropriate. If the offset changes within the file, use explicit offsets per row instead. Rows without usable times are excluded from delay checks.
+
+## Publish the static beta
+
+From a second terminal with the standalone site running and the same port setting, run `python scripts/export_site.py` from the repository root. It creates a fresh `dist/relay` directory with an explicit asset list and Vercel headers. Deploy only that directory. The exporter refuses an existing output directory. The production deployment is a static snapshot and Git pushes alone do not update it.
 
 ## Roadmap
 

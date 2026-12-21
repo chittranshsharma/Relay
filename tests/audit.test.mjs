@@ -1,3 +1,4 @@
+import { seal, unseal } from "../internal/api/site/backup.mjs";
 import { totals, trend, profile } from "../internal/api/site/workspace.mjs";
 import { summarize, estimate } from "../internal/api/site/agency.mjs";
 import {
@@ -460,4 +461,28 @@ test("trend dates sort without mutating history, measured zero is distinct from 
   assert.equal(trend(rows, "unassigned")[0].rate, null);
   assert.throws(() => profile("   ", "", "blue"));
   assert.equal(profile("  Agency  ", " Example ", "forest").name, "Agency");
+});
+
+test("encrypted backups round-trip only allowed fields with independent random parameters", async () => {
+  const pass = "local synthetic test";
+  const row = {
+    name: "Sample studio",
+    agency: "Demo",
+    accent: "ink",
+    logo: null,
+    history: [totals(run("id\n1", "lead_id\n1"), "2026-01-01")],
+  };
+  const a = await seal([{ ...row, private: "excluded" }], pass);
+  const b = await seal([row], pass);
+  assert.notDeepEqual(await a.arrayBuffer(), await b.arrayBuffer());
+  assert.deepEqual(await unseal(a, pass), [row]);
+  await assert.rejects(seal([row], "short"), /12 characters/);
+  await assert.rejects(
+    unseal(
+      await seal([{ ...row, history: [{ date: "invalid" }] }], pass),
+      pass,
+    ),
+    /unlock/,
+  );
+  await assert.rejects(unseal(new Blob(["invalid"]), pass), /backup/);
 });

@@ -28,6 +28,10 @@ The [workspace](../internal/api/site/workspace.mjs) opens IndexedDB on workspace
 
 Explicit saves project the current audit onto a fixed list of counts and a delay threshold. The charts divide missing matches by comparable submissions, flagged records by all submissions, unassigned records by records with an owner check and slow records by timed submissions. Each saved date has equal spacing. Zero coverage leaves a gap, and the delay line breaks when its threshold changes. Deleting a profile removes its saved history and branding together.
 
+### Encrypted backup format
+
+[Backup code](../internal/api/site/backup.mjs) uses Web Crypto. Version 1 starts with a version byte, 16 random salt bytes and a 12-byte random IV. PBKDF2-SHA-256 with 600,000 iterations derives a 256-bit AES-GCM key from the UTF-8 passphrase. The version is authenticated as additional data. The ciphertext includes the authentication tag. Each export generates fresh parameters. Restore authenticates and validates the complete document before adding profiles with fresh IDs in one IndexedDB transaction. Existing records are preserved.
+
 ## Current boundary
 
 ```text

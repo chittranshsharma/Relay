@@ -31,6 +31,34 @@
             </p>
           </div>
         </div>
+        <details id="backups">
+          <summary>Back up or restore this workspace</summary>
+          <p>
+            Includes all client profiles, saved logos and dated totals. Store
+            your passphrase separately. Relay cannot recover it. Restores add
+            copies and leave existing clients intact.
+          </p>
+          <label
+            >Passphrase
+            <input
+              id="passphrase"
+              type="password"
+              autocomplete="new-password"
+              placeholder="12+ characters"
+          /></label>
+          <div class="actions">
+            <button class="primary" id="exportBackup">
+              Download encrypted backup
+            </button>
+            <label
+              >Backup file<input
+                type="file"
+                id="backupFile"
+                accept=".relay" /></label
+            ><button class="link" id="restore">Restore file</button>
+          </div>
+          <p role="status" id="backupStatus"></p>
+        </details>
         <div id="desk">
           <aside>
             <div class="deskLine">
@@ -122,6 +150,20 @@
             Use CSV or TSV files with headers. Up to 5 MB and 20,000 rows each.
           </p>
           <p class="muted" id="baseline" hidden></p>
+          <details id="examples">
+            <summary>First audit? Practice with example CSVs</summary>
+            <p>
+              Download submissions and contacts, then choose them in the
+              matching fields below. Add opportunities to check deal coverage.
+              Leave the suggested columns selected and run the audit.
+            </p>
+            <div class="actions" id="downloads"></div>
+            <p>
+              Expect 4 of 6 records flagged. Compare against the later contacts
+              file using the same submissions and opportunities to see one
+              recovery and one new leak.
+            </p>
+          </details>
           <div id="files"></div>
           <details>
             <summary>How should I prepare my files?</summary>

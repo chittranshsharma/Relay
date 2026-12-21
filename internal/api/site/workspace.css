@@ -226,3 +226,25 @@
     display: none;
   }
 }
+
+#backups,
+#examples {
+  margin: 18px 0 28px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+#backups label,
+#backups .actions,
+#downloads {
+  flex-wrap: wrap;
+}
+#passphrase {
+  width: 240px;
+  height: 42px;
+  padding: 8px;
+  border: 1px solid var(--ink);
+  border-radius: 5px;
+}
+#downloads a {
+  color: var(--blue);
+}

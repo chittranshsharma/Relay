@@ -1,3 +1,4 @@
+import { backups } from "./backup.mjs";
 import {
   commit,
   listClients,
@@ -138,6 +139,7 @@ export function workspace({ audit, reset, dirty }) {
   }
   function back() {
     if (busy) return;
+    $("passphrase").value = $("backupFile").value = "";
     $("workspace").hidden = true;
     $("auditViews").hidden = false;
     button.textContent = "Agency workspace";
@@ -294,6 +296,7 @@ export function workspace({ audit, reset, dirty }) {
       await refresh(saved?.id);
     });
   }
+  backups(() => refresh(selected?.id));
   button.onclick = open;
   $("addClient").onclick = () => {
     if (!busy) edit(null);

@@ -120,3 +120,17 @@ export function commit(previous, change) {
     return next;
   });
 }
+
+export function importClients(clients) {
+  return transact("readwrite", (rows, store) => {
+    const names = new Set(rows.map((r) => r.name.toLowerCase()));
+    for (const client of clients) {
+      let name = client.name,
+        n = 1;
+      while (names.has(name.toLowerCase()))
+        name = client.name.slice(0, 32) + " (copy " + n++ + ")";
+      names.add(name.toLowerCase());
+      store.add({ ...client, name, id: crypto.randomUUID(), revision: 1 });
+    }
+  });
+}

@@ -21,6 +21,23 @@ const sample = {
   crm: "contact_id,email,owner,created_at\n1,alex@example.org,Kim,2026-04-01T10:01Z\n2,cam@example.org,Kim,2026-04-01T10:32Z\n3,dani@example.org,,2026-04-01T10:02Z\n4,eli@example.org,Lee,2026-04-01T10:03Z\n5,eli@example.org,Kim,2026-04-01T10:04Z\n6,flynn@example.org,Lee,2026-04-01T10:03Z",
   deals: "contact_id\n1\n2\n6",
 };
+const newer = {
+  ...sample,
+  crm: sample.crm
+    .replace("1,alex@example.org", "1,bea@example.org")
+    .replace("3,dani@example.org,,", "3,dani@example.org,Kim,"),
+};
+for (const [label, body] of [
+  ["Submissions", sample.source],
+  ["Contacts", sample.crm],
+  ["Opportunities", sample.deals],
+  ["Later contacts", newer.crm],
+]) {
+  const link = node("a", label + " ↓");
+  link.href = URL.createObjectURL(new Blob([body], { type: "text/csv" }));
+  link.download = label + ".csv";
+  $("#downloads").append(link);
+}
 let files = {},
   example = false,
   results = [],
@@ -407,12 +424,6 @@ function keepEarlier() {
   $("#minutes").value = saved.limit;
   if (demoMode) {
     example = true;
-    const newer = {
-      ...sample,
-      crm: sample.crm
-        .replace("1,alex@example.org", "1,bea@example.org")
-        .replace("3,dani@example.org,,", "3,dani@example.org,Kim,"),
-    };
     for (const k of Object.keys(newer)) load(k, newer[k], "Later sample");
     run();
     return;

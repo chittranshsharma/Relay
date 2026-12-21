@@ -53,7 +53,7 @@ def verify(engine):
         page.context.set_offline(True)
 
     def choose(i, content, enc="utf-8"):
-        page.locator("input[type=file]").nth(i).set_input_files(
+        page.locator("#files input[type=file]").nth(i).set_input_files(
             {
                 "name": "example.csv",
                 "mimeType": "text/csv",
@@ -207,7 +207,7 @@ def verify(engine):
     page.click("#run")
     page.click("#pin")
     assert page.is_visible("#baseline")
-    assert page.locator("input[type=file]").nth(0).input_value() == ""
+    assert page.locator("#files input[type=file]").nth(0).input_value() == ""
     choose(0, "email\nc@example.org\nb@example.org\na@example.org")
     choose(1, "email\na@example.org")
     page.wait_for_selector(".source:nth-child(2) select")
