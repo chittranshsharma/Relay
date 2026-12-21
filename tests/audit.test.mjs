@@ -1,3 +1,8 @@
+import {
+  snapshot,
+  compare,
+  comparisonCSV,
+} from "../internal/api/site/compare.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -262,4 +267,102 @@ test("no implicit date order, local zone or rollover", () => {
       ),
     /offset/,
   );
+});
+
+test("comparison follows lead IDs across reordering and separates cohort changes", () => {
+  const older = run("id\nA\nB\nC\nD", "lead_id\nB");
+  const newer = run("id\nC\nB\nA\nE", "lead_id\nA");
+  const rows = compare(snapshot(older, "lead"), snapshot(newer, "lead"));
+  assert.deepEqual(
+    rows.map((r) => [r.earlier, r.later, r.tags]),
+    [
+      [4, 2, ["recurring"]],
+      [3, 3, ["fresh"]],
+      [2, 4, ["recovered"]],
+      ["", 5, ["first"]],
+      [5, "", ["absent"]],
+    ],
+  );
+});
+test("duplicate or absent keys never pair, normalized keys stay private", () => {
+  const a = run(
+    "id,email\n001,=private@example.org\n002,b@example.org\n003,B@example.org\n004,",
+    "email\nother@example.org",
+  );
+  const b = run(
+    "id,email\n001,=PRIVATE@example.org\n002,b@example.org",
+    "email\n=private@example.org\nb@example.org",
+  );
+  const rows = compare(snapshot(a, "email"), snapshot(b, "email"));
+  assert.deepEqual(
+    rows.map((r) => r.tags),
+    [["recovered"], ["review"], ["review"], ["review"], ["review"]],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(rows) + comparisonCSV(rows),
+    /private|example.org|001|=/i,
+  );
+  assert.equal(parse(comparisonCSV(rows)).rows.length, 5);
+  assert.throws(() => snapshot(a, "phone"), /usable/);
+  assert.throws(
+    () => compare(snapshot(a, "lead"), snapshot(b, "email")),
+    /same/,
+  );
+});
+test("changed identifiers, lost checks and ambiguous CRM matches cannot prove recovery", () => {
+  const one = (source, crm, key = "lead") => snapshot(run(source, crm), key);
+  const src = "id,email\n1,x@example.org";
+  const missing = one(src, "email\ny@example.org");
+  const duplicate = one(src, "email\nx@example.org\nx@example.org");
+  const changed = one("id,email\n1,y@example.org", "email\ny@example.org");
+  assert.deepEqual(compare(missing, changed)[0].tags, ["review"]);
+  assert.ok(!compare(missing, duplicate)[0].tags.includes("recovered"));
+  const owner = one(src, "email,owner\nx@example.org,");
+  const noOwnerColumn = one(src, "email\nx@example.org");
+  assert.deepEqual(compare(owner, noOwnerColumn)[0].tags, ["review"]);
+  const other = one(
+    "id,email\n2,x@example.org",
+    "email\nx@example.org",
+    "email",
+  );
+  assert.deepEqual(
+    compare(one(src, "email\ny@example.org", "email"), other)[0].tags,
+    ["review"],
+  );
+});
+test("one lead can have new, fixed and recurring issues without double-counting a category", () => {
+  const source = "id,created_time\n1,2026-01-01T10:00Z";
+  const contacts = "lead_id,contact_id,owner,created_at\n1,x,";
+  const a = snapshot(
+    run(source, contacts + ",2026-01-01T11:00Z", "contact_id\nx"),
+    "lead",
+  );
+  const b = snapshot(
+    run(source, contacts + "Kim,2026-01-01T11:00Z", "contact_id\ny"),
+    "lead",
+  );
+  assert.deepEqual(compare(a, b)[0].tags.sort(), [
+    "fixed",
+    "fresh",
+    "recurring",
+  ]);
+  const c = snapshot(
+    run(source, contacts + ",2026-01-01T11:00Z", "contact_id\nx", 70),
+    "lead",
+  );
+  assert.deepEqual(compare(a, c)[0].tags, ["recurring", "review"]);
+  assert.match(compare(a, c)[0].detail, /delay limit changed/);
+});
+test("20,000 unique keys compare in reordered exports", () => {
+  const ids = Array.from({ length: 20000 }, (_, i) => String(i));
+  const text = "id\n" + ids.join("\n");
+  const a = snapshot(run(text, "lead_id\n0"), "lead");
+  const b = snapshot(
+    run("id\n" + ids.reverse().join("\n"), "lead_id\n19999"),
+    "lead",
+  );
+  const rows = compare(a, b);
+  assert.equal(rows.length, 20000);
+  assert.equal(rows[0].earlier, 20001);
+  assert.equal(rows.filter((r) => r.tags.includes("recurring")).length, 19998);
 });

@@ -24,19 +24,20 @@
           <div>
             <h1>Lead leak <em>audit</em></h1>
             <p>
-              Find out which leads made it into your CRM. Your files stay in
-              this tab. No uploads or sign-up.
+              Run one audit or compare two. Start with the earlier exports. Your
+              files stay in this tab.
             </p>
           </div>
           <img src="/site/courier.png" alt="" />
         </div>
         <div class="slip">
-          <strong>Choose your exports</strong
+          <strong id="stage">Choose your exports</strong
           ><a href="#sample" id="sample">Try sample data</a>
         </div>
         <p class="muted">
           Use CSV or TSV files with headers. Up to 5 MB and 20,000 rows each.
         </p>
+        <p class="muted" id="baseline" hidden></p>
         <div id="files"></div>
         <details>
           <summary>How should I prepare my files?</summary>
@@ -64,7 +65,7 @@
         <p id="error" role="alert"></p>
         <div class="actions">
           <button class="primary" id="run">Run free audit →</button
-          ><button class="link reset">Clear files</button>
+          ><button class="link reset" id="clear">Clear files</button>
         </div>
       </section>
       <section id="results" hidden>
@@ -75,13 +76,14 @@
         <p id="summary"></p>
         <div id="counts"></div>
         <div id="coverage"></div>
-        <p class="muted">
+        <p class="muted" id="guide">
           Counts can overlap. A dash means no rows could be checked. No match
           means no match in these files. Check the live CRM before making
           changes.
         </p>
         <div class="actions">
           <button class="primary" id="download">Download full CSV ↓</button>
+          <button class="link" hidden id="toggle"></button>
           <button class="link" id="edit">Edit columns</button>
           <button class="link reset" id="reset">Start over</button>
         </div>
@@ -89,6 +91,23 @@
           The CSV includes record numbers and findings. Names, IDs and contact
           details are excluded.
         </p>
+        <div id="comparePanel">
+          <h3>Compare with a later audit</h3>
+          <p class="muted">
+            Use the same business and export scope. A unique lead ID is best.
+            Email or phone can group different submissions from one person.
+          </p>
+          <div class="actions">
+            <label
+              >Match by
+              <select id="join"></select
+            ></label>
+            <button id="pin" class="primary">
+              Keep this audit &amp; continue →
+            </button>
+          </div>
+          <p role="alert" id="compareError" class="warning"></p>
+        </div>
         <div class="toolbar">
           <label
             >Show

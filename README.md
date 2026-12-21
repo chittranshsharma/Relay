@@ -28,6 +28,22 @@ The [landing page](http://127.0.0.1:8080/#demo) also compares a blind retry with
 
 For a terminal-only comparison, run `go run ./cmd/relay demo`.
 
+### Compare two audits
+
+[Try the sample comparison](http://127.0.0.1:8080/audit#compare) or run the earlier audit and choose **Keep this audit & continue**. Select the same business and export scope for the later audit. Use a unique source lead ID where possible. Email and phone can be shared or reused. Both runs need the original exports because the downloaded CSV omits identifiers. The earlier audit lasts only for this tab until reset, navigation or reload.
+
+| Finding | Meaning |
+| --- | --- |
+| Recovered | A previously unmatched lead now has one consistent CRM match. Verify the contact in the live CRM. |
+| New leaks | A comparable check that passed before now flags a problem. |
+| Recurring | The same problem appears in both audits. |
+| Issues fixed | A previous issue cleared on a confirmed match. |
+| Check manually | An identifier is ambiguous or changed, or a finding lacks a comparable check. |
+
+Counts are per record and can overlap. Use the dropdown for first-seen, earlier-only and still-clear records. The CSV includes all rows and both sets of findings, even when filtered.
+
+![Sample comparison of six leads](docs/comparison.png)
+
 ### Export checklist
 
 These English column layouts are covered by synthetic tests. Account permissions, custom fields and translated headers can change the export. Check the dropdowns before running. Use the original text file so a spreadsheet cannot round long IDs.
@@ -44,8 +60,8 @@ A deal name or deal ID cannot substitute for a contact ID. Use the same ID repre
 
 ## Roadmap
 
-- **Available locally** — browser lead audit, downloadable findings, interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review, tenant statistics and a browser delivery inbox. The destination is a loopback CRM simulator.
-- **Next** — compare repeated audits and validate additional account-specific layouts with consented, anonymized samples.
+- **Available locally** — browser lead audit, audit comparisons, downloadable findings, interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review, tenant statistics and a browser delivery inbox. The destination is a loopback CRM simulator.
+- **Next** — validate additional account-specific layouts with consented, anonymized samples.
 - **Then** — authenticated operator review, audited rechecks and a continuously running worker.
 - **Later** — validate a real CRM’s lookup guarantees in a sandbox before allowing external writes.
 

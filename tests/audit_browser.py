@@ -21,6 +21,10 @@ def verify(engine):
             assert width <= w, (engine.name, w, width, page.url)
 
     widths()
+    page.click('a[href="/audit#compare"]')
+    page.wait_for_selector("#summary")
+    assert page.inner_text("#headline") == "Audit comparison"
+    page.goto(f"http://127.0.0.1:{PORT}/")
     page.click('a[href="/audit#sample"]')
     page.wait_for_selector("#summary")
     page.evaluate("document.fonts.ready")
@@ -28,6 +32,12 @@ def verify(engine):
     widths()
     page.click("[data-filter=missing]")
     assert page.locator("tbody tr").count() == 1
+    page.click("#pin")
+    assert page.inner_text("#headline") == "Audit comparison"
+    assert page.inner_text("[data-filter=recovered] strong") == "1"
+    assert page.inner_text("[data-filter=fresh] strong") == "1"
+    assert page.inner_text("[data-filter=recurring] strong") == "3"
+    widths()
     page.click("#reset")
     widths()
     page.wait_for_load_state("networkidle")
@@ -125,6 +135,57 @@ def verify(engine):
         assert "1 checked for opportunities" in page.inner_text("#coverage")
         assert "1 checked for owners" in page.inner_text("#coverage")
         page.click("#reset")
+    choose(
+        0,
+        "id,email\n=secret,a@example.org\nB,b@example.org\nC,c@example.org\nD,d@example.org",
+    )
+    choose(1, "email\nb@example.org")
+    page.wait_for_selector(".source:nth-child(2) select")
+    page.click("#run")
+    page.click("#pin")
+    assert page.is_visible("#baseline")
+    assert page.locator("input[type=file]").nth(0).input_value() == ""
+    choose(0, "email\nc@example.org\nb@example.org\na@example.org")
+    choose(1, "email\na@example.org")
+    page.wait_for_selector(".source:nth-child(2) select")
+    page.click("#run")
+    assert "usable values" in page.inner_text("#error")
+    choose(
+        0,
+        "id,email\nC,c@example.org\nB,b@example.org\n=secret,a@example.org\nE,e@example.org",
+    )
+    page.wait_for_selector(".source:first-child select")
+    page.click("#run")
+    assert page.inner_text("#summary") == "3 paired by Lead ID"
+    assert page.inner_text("#stamp") == "LOCAL"
+    widths()
+    page.click("[data-filter=recovered]")
+    assert page.locator("tbody tr").count() == 1
+    assert "2 → 4" in page.inner_text("tbody")
+    with page.expect_download() as dl:
+        page.click("#download")
+    contents = dl.value.path().read_text()
+    assert (
+        len(contents.splitlines()) == 6
+        and "secret" not in contents
+        and "@" not in contents
+    )
+    for finding in [
+        "Recovered",
+        "New leaks",
+        "Recurring",
+        "Earlier only",
+        "First seen",
+    ]:
+        assert finding in contents
+    page.click("#toggle")
+    assert page.inner_text("#headline") == "Later audit"
+    page.click("#toggle")
+    page.click("#edit")
+    page.click("#run")
+    assert page.inner_text("#headline") == "Audit comparison"
+    page.click("#reset")
+    assert page.inner_text("#stage") == "Choose your exports"
     assert page.locator("select option").count() == 0
     assert page.evaluate(
         "Array.from(document.querySelectorAll('input[type=file]')).every(f=>!f.files.length)&&!localStorage.length&&!sessionStorage.length"

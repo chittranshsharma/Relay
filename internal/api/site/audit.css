@@ -318,3 +318,33 @@ td:last-child {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#comparePanel {
+  margin-top: 26px;
+  padding: 22px 0 0;
+  border-top: 1px solid var(--line);
+}
+#comparePanel .actions {
+  flex-wrap: wrap;
+}
+#comparePanel button {
+  white-space: normal;
+}
+#baseline {
+  color: var(--blue);
+  font-weight: 700;
+}
+#results.comparing td:first-child {
+  white-space: nowrap;
+}
+@media (max-width: 660px) {
+  #results.comparing td:first-child:before {
+    content: "Rows ";
+  }
+  #results.comparing td:nth-child(3):before {
+    content: "Findings · ";
+  }
+  #results.comparing td:last-child:before {
+    content: "Details · ";
+  }
+}

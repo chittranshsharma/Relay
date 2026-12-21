@@ -366,6 +366,8 @@ export function audit({ source, crm, deals }, limit) {
   if (deals && !links.size) throw Error("No usable opportunity contact IDs.");
   for (const r of source.rows) add("source", lead(r[source.map.lead]));
   const coverage = { matched: 0, owner: 0, deals: 0, timed: 0, existing: 0 };
+  // Keep the private join keys separate from report rows and downloads.
+  const comparison = [];
   const results = source.rows.map((row, i) => {
     const flags = [],
       evidence = [];
@@ -374,6 +376,7 @@ export function audit({ source, crm, deals }, limit) {
         ? lead(row[source.map.lead])
         : identity(k, row[source.map[k]]);
     const usable = shared.filter((k) => v(k));
+    const checked = [];
     const hits = usable.filter((k) => index.has(k + ":" + v(k)));
     const entries = hits.map((k) => index.get(k + ":" + v(k)));
     const candidate = entries[0]?.first;
@@ -415,6 +418,7 @@ export function audit({ source, crm, deals }, limit) {
         coverage.matched++;
         if (crm.map.owner >= 0) {
           coverage.owner++;
+          checked.push("owner");
           if (
             !identity("owner", contact[crm.map.owner]) ||
             /^unassigned$/i.test(contact[crm.map.owner])
@@ -423,6 +427,7 @@ export function audit({ source, crm, deals }, limit) {
         }
         if (deals && id) {
           coverage.deals++;
+          checked.push("deal");
           if (!links.has(id)) flags.push("deal");
         }
         const delta =
@@ -430,6 +435,7 @@ export function audit({ source, crm, deals }, limit) {
           timestamp(row[source.map.time], source);
         if (delta >= 0) {
           coverage.timed++;
+          checked.push("delay");
           const minutes = Math.floor(delta / 60000);
           const seconds = (delta % 60000) / 1000;
           evidence.push(
@@ -447,10 +453,19 @@ export function audit({ source, crm, deals }, limit) {
       }
     }
     if (index.get("source:" + v("lead"))?.count > 1) flags.push("repeat");
+    if (!flags.includes("unknown"))
+      checked.push("missing", "multiple", "conflict");
+    comparison.push({
+      lead: v("lead"),
+      email: v("email"),
+      phone: v("phone"),
+      checked,
+      usable: usable.filter((k) => available.has(k)).join(","),
+    });
     if (!flags.length) flags.push("clear");
     return { record: i + 2, matched, flags, evidence: evidence.join(" · ") };
   });
-  return { results, coverage };
+  return { results, coverage, comparison, limit };
 }
 
 // Only fixed labels, generated evidence and record numbers leave the page.
@@ -466,6 +481,9 @@ export function report(rows) {
       r.evidence,
       r.flags.map((k) => checks[k][1]).join(" "),
     ]);
+  return csv(lines);
+}
+export function csv(lines) {
   return lines
     .map((line) =>
       line.map((v) => '"' + String(v).replaceAll('"', '""') + '"').join(","),

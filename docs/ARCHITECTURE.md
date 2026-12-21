@@ -10,6 +10,12 @@ Each CRM row contributes a set of values for each mapped identifier. The same nu
 
 Only unambiguous matches contribute to owner, opportunity and delay coverage. Opportunities require a mapped CRM contact ID. Time comparisons use explicit timestamp offsets or an operator-specified fixed offset for that file. Year-last dates require an explicit date order. The machine time zone is never used. Earlier contacts are counted separately. No flags only describes the checks that ran. A match cannot establish delivery of a specific submission, and an absent match cannot authorize a retry.
 
+### Audit comparison
+
+[Comparison](../internal/api/site/compare.mjs) keeps an in-memory snapshot of earlier source keys, matching inputs, row numbers, flags and check coverage. It discards the earlier file controls and parsed exports. Two maps join unique keys in linear time. Blank or repeated keys remain unpaired. Changed source IDs or matching inputs require review. Rows unique to one export are listed separately.
+
+Recovery requires an earlier missing match and a later unambiguous match. Other findings are compared individually only where the check ran on both records. A changed delay threshold makes a delay finding incomparable. The comparison view and download use generated descriptions and row references. Neither contains join keys.
+
 ## Current boundary
 
 ```text

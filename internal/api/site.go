@@ -20,7 +20,7 @@ func newSite(dashboard bool) http.Handler {
 	for _, file := range []string{"audit.css", "courier.png", "style.css", "manrope.woff2", "fraunces.woff2", "fraunces-LICENSE.txt", "manrope-LICENSE.txt"} {
 		mux.Handle("GET /site/"+file, files)
 	}
-	for _, file := range []string{"audit.mjs", "audit-core.mjs"} {
+	for _, file := range []string{"audit.mjs", "audit-core.mjs", "compare.mjs"} {
 		mux.HandleFunc("GET /site/"+file, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			files.ServeHTTP(w, r)

@@ -1,3 +1,4 @@
+import { snapshot, compare, changes, comparisonCSV } from "./compare.mjs";
 import { fields, parse, guess, audit, checks, report } from "./audit-core.mjs";
 
 const $ = (s) => document.querySelector(s);
@@ -23,9 +24,26 @@ let files = {},
   results = [],
   filtered = [],
   page = 0;
+let baseline = null,
+  latest = null,
+  comparisons = null,
+  comparing = false;
+const guide = $("#guide").textContent;
 const size = 20;
 const inputs = {};
 function clear() {
+  baseline = null;
+  latest = null;
+  comparisons = null;
+  comparing = false;
+  $("#join").replaceChildren();
+  $("#compareError").textContent = "";
+  $("#baseline").hidden = true;
+  $("#baseline").textContent = "";
+  $("#sample").hidden = false;
+  $("#clear").textContent = "Clear files";
+  $("#stage").textContent = "Choose your exports";
+  $("#run").textContent = "Run free audit →";
   files = {};
   results = [];
   filtered = [];
@@ -186,6 +204,15 @@ function render() {
   $("tbody").replaceChildren(
     ...rows.map((r) => {
       const tr = node("tr", "");
+      if (comparing) {
+        tr.append(
+          node("td", (r.earlier || "—") + " → " + (r.later || "—")),
+          node("td", r.tags.map((t) => changes[t]).join(", ")),
+          node("td", r.before + " → " + r.after),
+          node("td", r.detail),
+        );
+        return tr;
+      }
       tr.append(
         node("td", r.record),
         node(
@@ -204,11 +231,15 @@ function filter() {
   const val = $("#filter").value;
   for (const b of $("#counts").children)
     b.setAttribute("aria-pressed", String(b.dataset.filter === val));
-  filtered = results.filter(
-    (r) =>
-      val === "all" ||
-      (val === "review" ? !r.flags.includes("clear") : r.flags.includes(val)),
-  );
+  filtered = comparing
+    ? comparisons.filter((r) => val === "all" || r.tags.includes(val))
+    : results.filter(
+        (r) =>
+          val === "all" ||
+          (val === "review"
+            ? !r.flags.includes("clear")
+            : r.flags.includes(val)),
+      );
   page = 0;
   render();
 }
@@ -220,15 +251,98 @@ function run() {
       throw Error("Check or remove the opportunities file.");
     const limit = $("#minutes").valueAsNumber;
     const data = audit(files, limit);
+    comparisons = baseline
+      ? compare(baseline, snapshot(data, baseline.key))
+      : null;
+    latest = data;
     results = data.results;
+    showReport(!!comparisons);
+  } catch (err) {
+    $("#error").textContent = err.message;
+  }
+}
+function showReport(isComparison) {
+  comparing = isComparison;
+  const data = latest,
+    limit = data.limit;
+  $("#stamp").textContent = example ? "SAMPLE" : "LOCAL";
+  $("#results").classList.toggle("comparing", comparing);
+  $("#headline").textContent = comparing
+    ? "Audit comparison"
+    : baseline
+      ? "Later audit"
+      : "Audit report";
+  $("#guide").textContent = comparing
+    ? "Recovered means a previously missing lead now has one CRM match. New leaks and recurring issues require comparable checks. First-seen and earlier-only records are separate. Counts can overlap."
+    : guide;
+  $("#download").textContent = comparing
+    ? "Download comparison ↓"
+    : "Download full CSV ↓";
+  $("#toggle").hidden = !baseline;
+  $("#toggle").textContent = comparing ? "View later audit" : "View comparison";
+  $("#comparePanel").hidden = !!baseline;
+  const headings = comparing
+    ? ["Rows (old → new)", "Change", "Earlier → later", "Details"]
+    : ["Lead row", "Findings", "Evidence", "Next steps"];
+  document
+    .querySelectorAll("thead th")
+    .forEach((th, i) => (th.textContent = headings[i]));
+  const select = $("#filter");
+  const counts = $("#counts");
+  counts.replaceChildren();
+  function metric(key, name, value, n) {
+    const button = node("button", "");
+    button.append(node("strong", value), node("span", name));
+    button.disabled = !n;
+    button.dataset.filter = key;
+    button.onclick = () => {
+      select.value = select.value === key ? "all" : key;
+      filter();
+    };
+    counts.append(button);
+  }
+  if (comparing) {
+    const pairs = comparisons.filter((r) => r.earlier && r.later).length;
+    $("#summary").textContent =
+      pairs + " paired by " + fields.source[baseline.key];
+    $("#coverage").textContent =
+      baseline.records.length +
+      " earlier records · " +
+      results.length +
+      " later records · " +
+      (pairs
+        ? "Rows show earlier → later."
+        : "No unique keys in common. Check the source files and column mappings.");
+    select.replaceChildren(
+      new Option("All records (" + comparisons.length + ")", "all"),
+    );
+    for (const [key, title] of Object.entries(changes)) {
+      const n = comparisons.filter((r) => r.tags.includes(key)).length;
+      if (n) select.add(new Option(title + " (" + n + ")", key));
+      if (["recovered", "fresh", "recurring", "fixed", "review"].includes(key))
+        metric(key, title, n, n);
+    }
+  } else {
+    if (!baseline) {
+      const join = $("#join");
+      join.replaceChildren();
+      for (const key of ["lead", "email", "phone"])
+        if (data.comparison.some((r) => r[key]))
+          join.add(new Option(fields.source[key], key));
+      $("#pin").disabled = !join.options.length;
+      $("#compareError").textContent = join.options.length
+        ? ""
+        : "Map a lead ID, email or phone to compare audits.";
+      $("#pin").textContent = example
+        ? "Compare sample audits →"
+        : "Keep this audit & continue →";
+    }
     const c = data.coverage;
     const count = (k) => results.filter((r) => r.flags.includes(k)).length;
     const review = results.length - count("clear");
     $("#summary").textContent =
       review + " of " + results.length + " flagged for review";
     const comparable = results.length - count("unknown");
-    const counts = $("#counts");
-    counts.replaceChildren();
     for (const [key, n] of Object.entries({
       missing: comparable,
       multiple: comparable,
@@ -236,18 +350,7 @@ function run() {
       deal: c.deals,
       delay: c.timed,
     })) {
-      const button = node("button", "");
-      button.append(
-        node("strong", n ? count(key) : "—"),
-        node("span", checks[key][0]),
-      );
-      button.disabled = !count(key);
-      button.dataset.filter = key;
-      button.onclick = () => {
-        $("#filter").value = $("#filter").value === key ? "all" : key;
-        filter();
-      };
-      counts.append(button);
+      metric(key, checks[key][0], n ? count(key) : "—", count(key));
     }
     $("#coverage").textContent =
       c.matched +
@@ -262,8 +365,7 @@ function run() {
       " min · " +
       c.existing +
       " pre-existing contacts.";
-    $("#stamp").textContent = example ? "SAMPLE" : "LOCAL";
-    const select = $("#filter");
+
     select.replaceChildren(
       new Option("All records (" + results.length + ")", "all"),
       new Option("Needs review (" + review + ")", "review"),
@@ -272,17 +374,49 @@ function run() {
       const n = count(key);
       if (n) select.add(new Option(title + " (" + n + ")", key));
     }
-    filter();
-    $("#setup").hidden = true;
-    $("#results").hidden = false;
-    $("#edit").hidden = example;
-    $("#reset").textContent = example ? "Audit my files" : "Start over";
-    $("#headline").focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-  } catch (err) {
-    $("#error").textContent = err.message;
   }
+  filter();
+  $("#setup").hidden = true;
+  $("#results").hidden = false;
+  $("#edit").hidden = example;
+  $("#reset").textContent = example ? "Audit my files" : "Start over";
+  $("#headline").focus({ preventScroll: true });
+  window.scrollTo(0, 0);
 }
+$("#toggle").onclick = () => showReport(!comparing);
+function keepEarlier() {
+  const key = $("#join").value;
+  const saved = snapshot(latest, key);
+  const demoMode = example;
+  clear();
+  baseline = saved;
+  $("#minutes").value = saved.limit;
+  if (demoMode) {
+    example = true;
+    const newer = {
+      ...sample,
+      crm: sample.crm
+        .replace("1,alex@example.org", "1,bea@example.org")
+        .replace("3,dani@example.org,,", "3,dani@example.org,Kim,"),
+    };
+    for (const k of Object.keys(newer)) load(k, newer[k], "Later sample");
+    run();
+    return;
+  }
+  $("#sample").hidden = true;
+  $("#stage").textContent = "Choose the later exports";
+  $("#clear").textContent = "Discard both audits";
+  $("#run").textContent = "Compare audits →";
+  $("#baseline").hidden = false;
+  $("#baseline").textContent =
+    saved.records.length +
+    " earlier records kept in this tab. Map " +
+    fields.source[key] +
+    " in the later lead file. Use the same business, matching fields and export scope. Reloading clears both audits.";
+  window.scrollTo(0, 0);
+  inputs.source.input.focus({ preventScroll: true });
+}
+$("#pin").onclick = keepEarlier;
 function reset() {
   clear();
   if (location.hash) history.replaceState(null, "", location.pathname);
@@ -303,9 +437,17 @@ function demo() {
 $("#download").onclick = () => {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
-    new Blob([report(results)], { type: "text/csv;charset=utf-8" }),
+    new Blob([comparing ? comparisonCSV(comparisons) : report(results)], {
+      type: "text/csv;charset=utf-8",
+    }),
   );
-  link.download = example ? "relay-sample.csv" : "relay-audit.csv";
+  link.download = comparing
+    ? example
+      ? "relay-sample-comparison.csv"
+      : "relay-comparison.csv"
+    : example
+      ? "relay-sample.csv"
+      : "relay-audit.csv";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
@@ -333,4 +475,7 @@ $("#sample").onclick = (e) => {
 };
 window.addEventListener("pagehide", clear);
 clear();
-if (location.hash === "#sample") demo();
+if (location.hash === "#sample" || location.hash === "#compare") {
+  demo();
+  if (location.hash === "#compare") keepEarlier();
+}
