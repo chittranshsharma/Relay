@@ -1,3 +1,4 @@
+import { openAgency, clearAgency } from "./agency-ui.mjs";
 import { snapshot, compare, changes, comparisonCSV } from "./compare.mjs";
 import { fields, parse, guess, audit, checks, report } from "./audit-core.mjs";
 
@@ -32,6 +33,7 @@ const guide = $("#guide").textContent;
 const size = 20;
 const inputs = {};
 function clear() {
+  clearAgency();
   baseline = null;
   latest = null;
   comparisons = null;
@@ -434,6 +436,8 @@ function demo() {
   for (const key of Object.keys(sample)) load(key, sample[key], "Sample");
   run();
 }
+$("#agencyOpen").onclick = () =>
+  openAgency(latest, comparing ? comparisons : null, example);
 $("#download").onclick = () => {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(

@@ -83,6 +83,7 @@
         </p>
         <div class="actions">
           <button class="primary" id="download">Download full CSV ↓</button>
+          <button class="link" id="agencyOpen">Create PDF report</button>
           <button class="link" hidden id="toggle"></button>
           <button class="link" id="edit">Edit columns</button>
           <button class="link reset" id="reset">Start over</button>
@@ -132,6 +133,133 @@
         <div class="actions" id="pages">
           <button class="link" id="prev">← Previous</button
           ><button class="link" id="next">Next →</button>
+        </div>
+      </section>
+      <section id="agency" hidden>
+        <div id="editor">
+          <div class="slip">
+            <h1 tabindex="-1" id="agencyTitle">Client report</h1>
+            <button class="link" id="agencyBack">Back to results</button>
+          </div>
+          <p class="muted">
+            The report covers all records, including filtered rows. The PDF
+            includes your branding, assumptions and aggregate findings.
+          </p>
+          <form id="branding" autocomplete="off">
+            <div class="map">
+              <label
+                >Agency name<input
+                  id="agencyName"
+                  maxlength="52"
+                  placeholder="Your agency"
+              /></label>
+              <label
+                >Client name<input
+                  id="clientName"
+                  maxlength="52"
+                  placeholder="Client or project"
+              /></label>
+              <label
+                >Reporting period<input
+                  id="period"
+                  maxlength="44"
+                  placeholder="April 2026"
+              /></label>
+              <label
+                >Brand color<select id="accent">
+                  <option value="blue">Cobalt</option>
+                  <option value="forest">Forest</option>
+                  <option value="plum">Plum</option>
+                  <option value="ink">Ink</option>
+                </select></label
+              >
+              <label
+                >Logo (PNG or JPEG, 2 MB)<input
+                  type="file"
+                  id="logo"
+                  accept="image/png,image/jpeg"
+              /></label>
+              <button type="button" class="link" id="removeLogo" hidden>
+                Remove logo
+              </button>
+            </div>
+            <h3>Estimate revenue at risk</h3>
+            <p class="muted">
+              Optional. Use your historical close rate for comparable leads. The
+              estimate excludes unmatched submissions that share a lead ID,
+              email or phone with another submission.
+            </p>
+            <div class="map">
+              <label
+                >Average deal value<input
+                  id="dealValue"
+                  inputmode="decimal"
+                  maxlength="16"
+                  placeholder="e.g. 2500"
+              /></label>
+              <label
+                >Close rate (%)<input
+                  id="closeRate"
+                  inputmode="decimal"
+                  maxlength="16"
+                  placeholder="e.g. 12.5"
+              /></label>
+              <label
+                >Currency<select id="currency">
+                  <option>USD</option>
+                  <option>INR</option>
+                  <option>EUR</option>
+                  <option>GBP</option>
+                  <option>CAD</option>
+                  <option>AUD</option>
+                  <option>AED</option>
+                  <option>SGD</option>
+                  <option>BRL</option>
+                  <option>ZAR</option>
+                </select></label
+              >
+            </div>
+          </form>
+          <p role="alert" id="agencyError" class="warning"></p>
+          <div class="actions">
+            <button class="primary" id="savePDF">Print / Save PDF</button
+            ><span class="muted"
+              >Choose Save as PDF and turn off browser headers and
+              footers.</span
+            >
+          </div>
+        </div>
+        <div id="sheet">
+          <div class="letterhead">
+            <canvas id="mark" hidden></canvas><strong id="byline"></strong
+            ><span id="issued"></span>
+          </div>
+          <h2 id="reportTitle"></h2>
+          <p id="recipient"></p>
+          <h3>Executive summary</h3>
+          <p id="narrative"></p>
+          <div class="figures" id="totals"></div>
+          <div id="movementWrap">
+            <h3>Changes since the earlier audit</h3>
+            <div class="figures" id="movement"></div>
+          </div>
+          <div id="risk" hidden>
+            <h3>Estimated revenue at risk</h3>
+            <strong id="amount"></strong>
+            <p id="formula"></p>
+            <p class="fine" id="caveat"></p>
+          </div>
+          <div class="brief">
+            <div>
+              <h3>Checks and coverage</h3>
+              <div id="breakdown"></div>
+            </div>
+            <div>
+              <h3>Recommended actions</h3>
+              <ol id="priorities"></ol>
+            </div>
+          </div>
+          <p class="fine" id="limitations"></p>
         </div>
       </section>
     </main>

@@ -16,6 +16,12 @@ Only unambiguous matches contribute to owner, opportunity and delay coverage. Op
 
 Recovery requires an earlier missing match and a later unambiguous match. Other findings are compared individually only where the check ran on both records. A changed delay threshold makes a delay finding incomparable. The comparison view and download use generated descriptions and row references. Neither contains join keys.
 
+### Client reports
+
+[Aggregation](../internal/api/site/agency.mjs) uses the full current audit and, when selected, comparison categories. It counts normalized identifiers across all submissions and excludes repeated keys from revenue eligibility. Only unmatched submissions with no repeated mapped keys qualify. An unavailable match check or a wholly excluded unmatched population produces an unavailable estimate. Money uses integer hundredths and the close rate uses basis points, with one half-up rounding step at the end.
+
+[The report editor](../internal/api/site/agency-ui.mjs) renders only aggregate results, entered branding and assumptions. A local canvas renders the logo. Print CSS hides the editor and audit tables. The browser handles PDF creation. Reset and page exit clear the form and report state.
+
 ## Current boundary
 
 ```text

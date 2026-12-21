@@ -13,7 +13,7 @@ func TestSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, h := range []http.Handler{Site(), New(nil), secured} {
-		for _, path := range []string{"/", "/audit", "/site/audit.css", "/site/audit.mjs", "/site/audit-core.mjs", "/site/compare.mjs", "/site/style.css", "/site/courier.png", "/site/manrope.woff2", "/site/fraunces.woff2"} {
+		for _, path := range []string{"/", "/audit", "/site/audit.css", "/site/audit.mjs", "/site/audit-core.mjs", "/site/compare.mjs", "/site/agency.mjs", "/site/agency-ui.mjs", "/site/style.css", "/site/courier.png", "/site/manrope.woff2", "/site/fraunces.woff2"} {
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 			if w.Code != 200 || w.Body.Len() == 0 {

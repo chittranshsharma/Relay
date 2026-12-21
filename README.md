@@ -44,6 +44,14 @@ Counts are per record and can overlap. Use the dropdown for first-seen, earlier-
 
 ![Sample comparison of six leads](docs/comparison.png)
 
+### Prepare a client PDF
+
+From either report choose **Create PDF report**. Add an agency name, optional PNG or JPEG logo (up to 2 MB), color, client and reporting period. Review the executive summary, check coverage and recommended actions. Choose **Print / Save PDF**, select a local PDF destination, use A4 portrait and turn off browser headers and footers. The PDF covers all rows regardless of the current filter.
+
+For an optional estimate enter the currency, average deal value and historical close rate for comparable leads. For example, 10 eligible unmatched submissions × 12.5% × USD 2,000 gives an estimated USD 2,500 at risk. Relay excludes unmatched submissions sharing a mapped lead ID, email or phone with any other submission. Comparisons use only the later audit. The estimate depends on export completeness and your assumptions. It cannot establish actual lost sales.
+
+The print view contains your branding, supplied figures and aggregate results. Audit records and source filenames stay out of the PDF. Keep downloaded reports private.
+
 ### Export checklist
 
 These English column layouts are covered by synthetic tests. Account permissions, custom fields and translated headers can change the export. Check the dropdowns before running. Use the original text file so a spreadsheet cannot round long IDs.
@@ -60,7 +68,7 @@ A deal name or deal ID cannot substitute for a contact ID. Use the same ID repre
 
 ## Roadmap
 
-- **Available locally** — browser lead audit, audit comparisons, downloadable findings, interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review, tenant statistics and a browser delivery inbox. The destination is a loopback CRM simulator.
+- **Available locally** — browser lead audit, audit comparisons, branded PDF reports, revenue scenarios, downloadable findings, interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review, tenant statistics and a browser delivery inbox. The destination is a loopback CRM simulator.
 - **Next** — validate additional account-specific layouts with consented, anonymized samples.
 - **Then** — authenticated operator review, audited rechecks and a continuously running worker.
 - **Later** — validate a real CRM’s lookup guarantees in a sandbox before allowing external writes.

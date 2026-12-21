@@ -18,6 +18,7 @@
 *.prof
 *.log
 /coverage/
+/output/pdf/
 /data/
 /tmp/
 go.work

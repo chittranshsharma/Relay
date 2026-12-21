@@ -1,3 +1,4 @@
+import { summarize, estimate } from "../internal/api/site/agency.mjs";
 import {
   snapshot,
   compare,
@@ -365,4 +366,59 @@ test("20,000 unique keys compare in reordered exports", () => {
   assert.equal(rows.length, 20000);
   assert.equal(rows[0].earlier, 20001);
   assert.equal(rows.filter((r) => r.tags.includes("recurring")).length, 19998);
+});
+
+test("risk uses exact decimals, half-up rounding and no default figures", () => {
+  assert.equal(estimate(1, "", "", "USD"), null);
+  assert.equal(estimate(1, "0.05", "10", "USD").value, "USD 0.01");
+  assert.equal(estimate(3, "0.01", "50", "EUR").value, "EUR 0.02");
+  assert.equal(
+    estimate(20000, "999999999.99", "100", "INR").value,
+    "INR 19,999,999,999,800.00",
+  );
+  assert.equal(estimate(4, "1000", "0", "USD").value, "USD 0.00");
+  for (const [amount, rate] of [
+    ["", "0"],
+    ["10", ""],
+    ["-100", "50"],
+    ["1e4", "1"],
+    ["10", "100.01"],
+    ["NaN", "10"],
+    ["0.009", "4"],
+    ["1000000000", "1"],
+  ])
+    assert.throws(() => estimate(1, amount, rate, "USD"));
+});
+test("risk excludes repeated keys, ambiguous contacts and records without identifiers", () => {
+  const data = run(
+    "id,email,phone\n1,person@example.org,\n2,PERSON@example.org,\n3,three@example.org,12345678\n4,four@example.org,+12345678\n5,five@example.org,\n5,six@example.org,\n7,seven@example.org,\n8,ambiguous@example.org,\n9,,",
+    "email\nambiguous@example.org\nambiguous@example.org",
+  );
+  const model = summarize(data);
+  assert.equal(model.eligible, 1);
+  assert.equal(model.missing, 7);
+  assert.equal(model.comparable, 8);
+  assert.deepEqual(
+    model.metrics.map((r) => r[1]),
+    [9, 0, 7, 9],
+  );
+  assert.doesNotMatch(JSON.stringify(model), /@|12345678/);
+  assert.deepEqual(model.findings[3], ["Missing owner", 0, 0]);
+  assert.equal(
+    summarize(run("email\ninvalid", "email\nother@example.org")).comparable,
+    0,
+  );
+});
+test("agency comparison uses the later audit and counts overlapping issues once per category", () => {
+  const a = run("id\nA\nB\nC", "lead_id,owner\nB,Lee\nC,");
+  const b = run("id\nA\nB\nC", "lead_id,owner\nA,Lee\nC,");
+  const changes = compare(snapshot(a, "lead"), snapshot(b, "lead"));
+  const model = summarize(b, changes);
+  assert.deepEqual(
+    model.movement.map((r) => r[1]),
+    [1, 1, 1, 0],
+  );
+  assert.equal(model.eligible, 1);
+  assert.match(model.summary, /3 records paired/);
+  assert.equal(summarize(b).movement, null);
 });

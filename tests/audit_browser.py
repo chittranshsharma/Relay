@@ -1,4 +1,7 @@
 import os
+import shutil
+import subprocess
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -58,6 +61,65 @@ def verify(engine):
             }
         )
 
+    def verify_pdf(expected):
+        page.click("#agencyOpen")
+        assert not page.is_visible("#risk")
+        page.fill("#agencyName", "Fieldwork Studio")
+        page.fill("#clientName", "Cedar & Coast")
+        page.fill("#period", "April 2026")
+        page.select_option("#accent", "forest")
+        page.fill("#dealValue", "18000")
+        assert page.is_disabled("#savePDF")
+        page.fill("#closeRate", "101")
+        assert page.is_disabled("#savePDF")
+        page.fill("#closeRate", "12.5")
+        assert page.inner_text("#amount") == expected
+        page.locator("#logo").set_input_files(
+            {"name": "invalid.png", "mimeType": "image/png", "buffer": b"<svg/>"}
+        )
+        page.wait_for_selector("#agencyError:not(:empty)")
+        assert page.is_disabled("#savePDF")
+        page.click("#removeLogo")
+        page.locator("#logo").set_input_files(
+            Path(__file__).resolve().parents[1] / "internal/api/site/courier.png"
+        )
+        page.wait_for_selector("#mark")
+        assert page.is_enabled("#savePDF")
+        widths()
+        page.evaluate(
+            "window.printRequested=false; window.print=()=>{window.printRequested=true}"
+        )
+        page.click("#savePDF")
+        assert page.evaluate("window.printRequested")
+        page.emulate_media(media="print")
+        assert not page.is_visible("#editor")
+        assert page.is_visible("#sheet")
+        if engine.name == "chromium":
+            pdf = page.pdf(prefer_css_page_size=True)
+            assert pdf.startswith(b"%PDF")
+            if shutil.which("pdftotext"):
+                body = subprocess.run(
+                    ["pdftotext", "-", "-"], input=pdf, capture_output=True, check=True
+                ).stdout.decode()
+                assert body.count("\f") == 1
+                for phrase in [
+                    "Fieldwork Studio",
+                    "Cedar & Coast",
+                    "Executive summary",
+                    expected,
+                ]:
+                    assert phrase in body
+                for hidden in [
+                    "@example.org",
+                    "secret",
+                    "example.csv",
+                    "Print / Save PDF",
+                    "Choose File",
+                ]:
+                    assert hidden not in body
+        page.emulate_media(media="screen")
+        page.click("#agencyBack")
+
     choose(0, "email,email\nx,x")
     page.wait_for_selector("#error:not(:empty)")
     assert "unique" in page.inner_text("#error")
@@ -95,6 +157,7 @@ def verify(engine):
         and "Slow creation" in contents
         and "No opportunity" in contents
     )
+    verify_pdf("USD 2,250.00")
     page.click("#edit")
     page.fill("#minutes", "30")
     page.click("#run")
@@ -178,6 +241,7 @@ def verify(engine):
         "First seen",
     ]:
         assert finding in contents
+    verify_pdf("USD 6,750.00")
     page.click("#toggle")
     assert page.inner_text("#headline") == "Later audit"
     page.click("#toggle")
@@ -185,8 +249,11 @@ def verify(engine):
     page.click("#run")
     assert page.inner_text("#headline") == "Audit comparison"
     page.click("#reset")
+    assert (
+        page.input_value("#agencyName") == "" and page.input_value("#dealValue") == ""
+    )
     assert page.inner_text("#stage") == "Choose your exports"
-    assert page.locator("select option").count() == 0
+    assert page.locator("#files select option, #results select option").count() == 0
     assert page.evaluate(
         "Array.from(document.querySelectorAll('input[type=file]')).every(f=>!f.files.length)&&!localStorage.length&&!sessionStorage.length"
     )
