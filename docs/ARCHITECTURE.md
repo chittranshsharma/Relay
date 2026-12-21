@@ -6,7 +6,9 @@ Both servers embed [the audit](../internal/api/site/audit.html). Its page policy
 
 [Matching](../internal/api/site/audit-core.mjs) indexes each identifier separately, storing a first record and a count per key to bound work on repeated values. IDs are case sensitive. Email ignores case, and phone matching removes formatting while retaining country digits. One matching key is sufficient when other comparable keys agree. Missing usable keys, conflicts, repeated CRM contact IDs and multiple candidates require review. Repeated source IDs flag every occurrence. Counts describe submissions, so several submissions can match the same person.
 
-Only unambiguous matches contribute to owner, opportunity and delay coverage. Opportunities require a mapped CRM contact ID. Time comparisons require valid timestamps with offsets. Earlier contacts are counted separately. No flags only describes the checks that ran. A match cannot establish delivery of a specific submission, and an absent match cannot authorize a retry.
+Each CRM row contributes a set of values for each mapped identifier. The same number in Phone and Mobile counts once. Shared numbers across rows still require review. CRM email and phone lists accept comma or semicolon separators. The HubSpot Associated Contact IDs header also enables list parsing for deals. Other IDs remain single strings. With form, ad or ad set ID headers, the matcher removes an `l:` prefix from numeric lead IDs. Phone values can carry a `p:` prefix.
+
+Only unambiguous matches contribute to owner, opportunity and delay coverage. Opportunities require a mapped CRM contact ID. Time comparisons use explicit timestamp offsets or an operator-specified fixed offset for that file. Year-last dates require an explicit date order. The machine time zone is never used. Earlier contacts are counted separately. No flags only describes the checks that ran. A match cannot establish delivery of a specific submission, and an absent match cannot authorize a retry.
 
 ## Current boundary
 

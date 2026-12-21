@@ -12,13 +12,56 @@ export const fields = {
     time: "Contact created",
     owner: "Owner",
     contact: "Contact ID",
+    otherEmail: "Other emails",
+    mobile: "Mobile / other phone",
   },
   deals: { contact: "Contact ID" },
 };
+// Match whole normalized labels only. A deal's own ID never identifies a contact.
 const aliases = {
-  lead: ["leadid", "sourceleadid", "facebookleadid", "metaleadid", "fbleadid"],
-  email: ["email", "emailaddress", "workemail", "emailid"],
-  phone: ["phone", "phonenumber", "mobile", "mobilenumber", "mobilephone"],
+  lead: [
+    "leadid",
+    "sourceleadid",
+    "facebookleadid",
+    "metaleadid",
+    "fbleadid",
+    "leadgenid",
+  ],
+  email: [
+    "email",
+    "emailaddress",
+    "workemail",
+    "emailid",
+    "personemail",
+    "personemailwork",
+    "emailwork",
+  ],
+  otherEmail: [
+    "secondaryemail",
+    "additionalemails",
+    "additionalemailaddresses",
+    "hsadditionalemails",
+    "personemailhome",
+    "emailhome",
+    "otheremail",
+  ],
+  phone: [
+    "phone",
+    "phonenumber",
+    "businessphone",
+    "phonework",
+    "personphone",
+    "personphonework",
+  ],
+  mobile: [
+    "mobile",
+    "mobilenumber",
+    "mobilephone",
+    "mobilephonenumber",
+    "personphonemobile",
+    "phonemobile",
+    "cellphone",
+  ],
   time: [
     "createdtime",
     "createdat",
@@ -28,6 +71,9 @@ const aliases = {
     "createdatetime",
     "createdate",
     "submittedat",
+    "personcreated",
+    "personaddtime",
+    "addtime",
   ],
   owner: [
     "owner",
@@ -36,23 +82,36 @@ const aliases = {
     "ownerid",
     "assigneduser",
     "contactownerid",
+    "hubspotownerid",
+    "personowner",
+    "ownername",
   ],
-  contact: ["contactid", "crmcontactid"],
+  contact: ["contactid", "crmcontactid", "personid"],
 };
+function normalize(h) {
+  return h.toLowerCase().replace(/[\s_.()-]/g, "");
+}
 export function guess(kind, headers) {
-  return Object.fromEntries(
-    Object.keys(fields[kind]).map((key) => {
-      const names = [...aliases[key]];
-      if (kind === "source" && key === "lead") names.push("id");
-      if (kind === "crm" && key === "contact") names.push("id", "recordid");
-      const matches = headers
-        .map((h, i) =>
-          names.includes(h.toLowerCase().replace(/[\s_-]/g, "")) ? i : -1,
-        )
-        .filter((i) => i >= 0);
-      return [key, matches.length === 1 ? matches[0] : -1];
-    }),
-  );
+  const labels = headers.map(normalize);
+  const map = {};
+  for (const key of Object.keys(fields[kind])) {
+    const names = [...aliases[key]];
+    if (kind === "source" && key === "lead") names.push("id");
+    if (kind === "source" && key === "phone") names.push(...aliases.mobile);
+    if (kind === "crm" && key === "contact")
+      names.push("id", "recordid", "hsobjectid");
+    if (kind === "deals")
+      names.push(
+        "associatedcontactids",
+        "associatedcontactid",
+        "contactnameid",
+        "contactpersonid",
+        "dealcontactpersonid",
+      );
+    const matches = labels.flatMap((h, i) => (names.includes(h) ? [i] : []));
+    map[key] = matches.length === 1 ? matches[0] : -1;
+  }
+  return map;
 }
 
 export function parse(text) {
@@ -144,7 +203,50 @@ function identity(k, v) {
   }
   return v;
 }
-function timestamp(s) {
+function validZone(zone) {
+  return /^[+-](?:0\d|1[0-3]):[0-5]\d$|^[+-]14:00$/.test(zone);
+}
+// Local wall times are unusable until the operator supplies the export's offset.
+export function timestamp(s, file = {}) {
+  if (!s) return NaN;
+  const local =
+    /^(\d{1,4})([-/.])(\d{1,2})\2(\d{1,4})[ T](\d{1,2}):([0-5]\d)(?::([0-5]\d))?\s*(AM|PM)?$/i.exec(
+      s,
+    );
+  if (local) {
+    const zone = file.offset;
+    if (!validZone(zone)) return NaN;
+    const [, first, , second, last, hour, min, sec = "00", period] = local;
+    let y = first,
+      m = second,
+      d = last;
+    if (first.length !== 4) {
+      if (!["DMY", "MDY"].includes(file.order)) return NaN;
+      y = last;
+      m = file.order === "MDY" ? first : second;
+      d = file.order === "MDY" ? second : first;
+    }
+    let h = Number(hour);
+    if (period) {
+      if (h < 1 || h > 12) return NaN;
+      h = (h % 12) + (period.toUpperCase() === "PM" ? 12 : 0);
+    }
+    const pad = (v) => String(v).padStart(2, "0");
+    s =
+      y +
+      "-" +
+      pad(m) +
+      "-" +
+      pad(d) +
+      "T" +
+      pad(h) +
+      ":" +
+      min +
+      ":" +
+      sec +
+      zone;
+  }
+
   const m =
     /^(\d{4}-\d\d-\d\d)[T ]([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/.exec(
       s,
@@ -186,7 +288,33 @@ export const checks = {
 export function audit({ source, crm, deals }, limit) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 10080)
     throw Error("Use a delay from 1 to 10,080 whole minutes.");
-  const shared = keys.filter((k) => source.map[k] >= 0 && crm.map[k] >= 0);
+  const columns = {
+    lead: [crm.map.lead],
+    email: [crm.map.email, crm.map.otherEmail],
+    phone: [crm.map.phone, crm.map.mobile],
+  };
+  const shared = keys.filter(
+    (k) => source.map[k] >= 0 && columns[k].some((i) => i >= 0),
+  );
+  const meta = source.headers
+    .map(normalize)
+    .some((h) => ["formid", "adsetid", "adid"].includes(h));
+  function lead(value) {
+    return identity("lead", meta ? value?.replace(/^l:(?=\d+$)/i, "") : value);
+  }
+  function values(row, k) {
+    const all = new Set();
+    for (const col of columns[k]) {
+      if (!(col >= 0)) continue;
+      const cell = row[col];
+      if (k === "lead") all.add(lead(cell));
+      else
+        for (const part of cell.split(/[;,]/))
+          all.add(identity(k, part.trim()));
+    }
+    all.delete("");
+    return all;
+  }
   if (!shared.length)
     throw Error(
       "Map the same identifier in both exports. Use lead ID, email or phone.",
@@ -198,6 +326,10 @@ export function audit({ source, crm, deals }, limit) {
   }
   if (deals && (deals.map.contact < 0 || crm.map.contact < 0))
     throw Error("Map contact ID in both CRM and opportunities.");
+  for (const f of [source, crm]) {
+    if (f.offset && !validZone(f.offset))
+      throw Error("Use a UTC offset like +05:30 or -04:00.");
+  }
   const index = new Map();
   function add(k, v, i) {
     if (!v) return;
@@ -206,27 +338,41 @@ export function audit({ source, crm, deals }, limit) {
     if (entry) entry.count++;
     else index.set(key, { first: i, count: 1 });
   }
-  crm.rows.forEach((row, i) => {
-    for (const k of [...shared, "contact"])
-      add(k, identity(k, row[crm.map[k]]), i);
+  const contacts = crm.rows.map((row, i) => {
+    const identifiers = {};
+    for (const k of shared) {
+      identifiers[k] = values(row, k);
+      for (const value of identifiers[k]) add(k, value, i);
+    }
+    add("contact", identity("contact", row[crm.map.contact]), i);
+    return identifiers;
   });
   const available = new Set();
   for (const key of index.keys()) available.add(key.split(":", 1)[0]);
   if (!shared.some((k) => available.has(k)))
     throw Error("No usable CRM identifiers. Check your mapping.");
-  const links = new Set(
-    deals?.rows
-      .map((r) => identity("contact", r[deals.map.contact]))
-      .filter(Boolean),
-  );
+  const links = new Set();
+  if (deals) {
+    const list =
+      normalize(deals.headers[deals.map.contact]) === "associatedcontactids";
+    for (const row of deals.rows) {
+      const cell = row[deals.map.contact];
+      for (const part of list ? cell.split(/[;,]/) : [cell]) {
+        const id = identity("contact", part.trim());
+        if (id) links.add(id);
+      }
+    }
+  }
   if (deals && !links.size) throw Error("No usable opportunity contact IDs.");
-  for (const r of source.rows)
-    add("source", identity("lead", r[source.map.lead]));
+  for (const r of source.rows) add("source", lead(r[source.map.lead]));
   const coverage = { matched: 0, owner: 0, deals: 0, timed: 0, existing: 0 };
   const results = source.rows.map((row, i) => {
     const flags = [],
       evidence = [];
-    const v = (k) => identity(k, row[source.map[k]]);
+    const v = (k) =>
+      k === "lead"
+        ? lead(row[source.map.lead])
+        : identity(k, row[source.map[k]]);
     const usable = shared.filter((k) => v(k));
     const hits = usable.filter((k) => index.has(k + ":" + v(k)));
     const entries = hits.map((k) => index.get(k + ":" + v(k)));
@@ -254,8 +400,8 @@ export function audit({ source, crm, deals }, limit) {
       if (entries.some((e) => e.count > 1) || repeated) flags.push("multiple");
       if (repeated) evidence.push("Repeated CRM contact ID");
       const different = usable.filter((k) => {
-        const other = identity(k, contact[crm.map[k]]);
-        return other && other !== v(k);
+        const other = contacts[candidate][k];
+        return other.size && !other.has(v(k));
       });
       if (entries.some((e) => e.first !== candidate)) {
         flags.push("conflict");
@@ -280,7 +426,8 @@ export function audit({ source, crm, deals }, limit) {
           if (!links.has(id)) flags.push("deal");
         }
         const delta =
-          timestamp(contact[crm.map.time]) - timestamp(row[source.map.time]);
+          timestamp(contact[crm.map.time], crm) -
+          timestamp(row[source.map.time], source);
         if (delta >= 0) {
           coverage.timed++;
           const minutes = Math.floor(delta / 60000);
@@ -295,7 +442,8 @@ export function audit({ source, crm, deals }, limit) {
         } else if (delta < 0) {
           coverage.existing++;
           evidence.push("Contact predates lead");
-        }
+        } else if (crm.map.time >= 0 && source.map.time >= 0)
+          evidence.push("Timing unavailable");
       }
     }
     if (index.get("source:" + v("lead"))?.count > 1) flags.push("repeat");

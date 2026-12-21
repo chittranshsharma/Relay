@@ -28,10 +28,24 @@ The [landing page](http://127.0.0.1:8080/#demo) also compares a blind retry with
 
 For a terminal-only comparison, run `go run ./cmd/relay demo`.
 
+### Export checklist
+
+These English column layouts are covered by synthetic tests. Account permissions, custom fields and translated headers can change the export. Check the dropdowns before running. Use the original text file so a spreadsheet cannot round long IDs.
+
+| Export | Columns to include | Opportunity link |
+| --- | --- | --- |
+| Meta instant forms | `id`, `created_time`, `form_id`, `email`, `phone_number` | Use this as the submissions file |
+| [HubSpot](https://knowledge.hubspot.com/import-and-export/export-records) contacts | Record ID, Email, Additional Emails, Phone Number, Mobile Phone Number, Contact owner, Create Date | Export deals with Associated Contact IDs, including all associations |
+| [Salesforce](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-contact.html) Contact | Id, Email, Phone, MobilePhone, OwnerId, CreatedDate | Export [OpportunityContactRole](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html) with ContactId |
+| [Zoho CRM](https://help.zoho.com/portal/en/kb/crm/sales-force-automation/contacts/articles/standard-fields-contacts) contacts | Record Id, Email, Secondary Email, Phone, Mobile, Contact Owner, Created Time | Use a contact lookup ID such as `Contact Name.id` |
+| [Pipedrive](https://support.pipedrive.com/en/article/updating-pipedrive-data-with-a-spreadsheet) people | Person - ID, Person - Email (Work), Person - Phone (Mobile), Person - Owner, Person - Add time | Include Person - ID in the deals file |
+
+A deal name or deal ID cannot substitute for a contact ID. Use the same ID representation in both exports, including Salesforce ID length. Only map the CRM source lead ID if it came from the same form system. Include country codes consistently. For dates without a time zone, enter the export’s UTC offset and select day or month first as appropriate. If the offset changes within the file, use explicit offsets per row instead. Rows without usable times are excluded from delay checks.
+
 ## Roadmap
 
 - **Available locally** — browser lead audit, downloadable findings, interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review, tenant statistics and a browser delivery inbox. The destination is a loopback CRM simulator.
-- **Next** — validate the column mappings against representative anonymized exports and add comparisons between audits.
+- **Next** — compare repeated audits and validate additional account-specific layouts with consented, anonymized samples.
 - **Then** — authenticated operator review, audited rechecks and a continuously running worker.
 - **Later** — validate a real CRM’s lookup guarantees in a sandbox before allowing external writes.
 

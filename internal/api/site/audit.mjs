@@ -8,9 +8,9 @@ function node(tag, text, cls = "") {
   return el;
 }
 const exportsInfo = {
-  source: ["Lead submissions", "From an ad platform or a form"],
-  crm: ["CRM contacts", "Include existing contacts"],
-  deals: ["Opportunities (optional)", "Link deals by CRM contact ID"],
+  source: ["Lead submissions", "Meta instant forms or other lead exports"],
+  crm: ["CRM contacts", "HubSpot, Salesforce, Zoho CRM or Pipedrive"],
+  deals: ["Opportunities (optional)", "Include the linked contact IDs"],
 };
 const sample = {
   source:
@@ -102,12 +102,58 @@ function clear() {
   $("#results").hidden = true;
   $("#setup").hidden = false;
 }
+function timingOptions(key, file, mapping) {
+  const zone = node("input", "");
+  zone.type = "text";
+  zone.placeholder = "+05:30";
+  zone.maxLength = 6;
+  zone.autocomplete = "off";
+  zone.oninput = () => {
+    file.offset = zone.value.trim();
+  };
+  const format = node("select", "");
+  format.add(new Option("Year first only", ""));
+  format.add(new Option("Also day first", "DMY"));
+  format.add(new Option("Also month first", "MDY"));
+  format.onchange = () => {
+    file.order = format.value;
+  };
+  const note = node(
+    "p",
+    "Some dates have no time zone. To check delays, enter the UTC offset used in this export. For daylight saving changes, use timestamps with offsets.",
+    "muted",
+  );
+  note.className += " timing";
+  mapping.append(note);
+  for (const [label, input] of [
+    ["UTC offset", zone],
+    ["Date order", format],
+  ]) {
+    const control = node("label", label);
+    input.setAttribute("aria-label", exportsInfo[key][0] + " — " + label);
+    control.append(input);
+    mapping.append(control);
+  }
+  return () => {
+    const i = file.map.time;
+    const visible =
+      i >= 0 &&
+      file.rows.some((r) => r[i] && !/(Z|[+-]\d\d:?\d\d)$/.test(r[i]));
+    for (const el of [note, zone.parentElement, format.parentElement])
+      el.hidden = !visible;
+    if (!visible) {
+      zone.value = "";
+      file.offset = "";
+    }
+  };
+}
 function load(key, text, name) {
   const file = parse(text);
   file.map = guess(key, file.headers);
   const { status, mapping } = inputs[key];
   status.textContent = name + " · " + file.rows.length + " records";
   mapping.className = "map";
+  let refresh;
   for (const [field, label] of Object.entries(fields[key])) {
     const control = node("label", label);
     const select = node("select", "");
@@ -117,9 +163,14 @@ function load(key, text, name) {
     select.value = String(file.map[field]);
     select.onchange = () => {
       file.map[field] = Number(select.value);
+      if (field === "time") refresh();
     };
     control.append(select);
     mapping.append(control);
+  }
+  if (key !== "deals") {
+    refresh = timingOptions(key, file, mapping);
+    refresh();
   }
   files[key] = file;
 }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  timestamp,
   parse,
   guess,
   audit,
@@ -147,5 +148,118 @@ test("20k identical matches yield bounded evidence per record", () => {
     results.every(
       (r) => r.flags.includes("multiple") && r.evidence.length < 100,
     ),
+  );
+});
+
+// Synthetic export layouts. All identifiers are strings, including large numeric IDs.
+const meta =
+  "id\tcreated_time\tadset_id\tform_id\temail\tphone_number\r\nl:9007199254740993\t2026-04-02T10:00:00+0000\tas:1\tf:2\tbuyer@example.org\tp:+12125550100";
+test("Meta prefixes, HubSpot secondary email, phone and multi-contact deal", () => {
+  const contacts =
+    "Record ID,Email,Additional email addresses,Phone number,Mobile phone number,Contact owner,Create Date,Facebook Lead ID\n9007199254740993,other@example.org,alt@example.org;buyer@example.org,2125550101,+1 212 555 0100,Lee,2026-04-02 15:48,9007199254740993";
+  const crm = { ...file("crm", contacts), offset: "+05:30" };
+  const source = file("source", meta);
+  const deals = file(
+    "deals",
+    "Record ID,Associated Contact IDs\n42,9007199254740992; 9007199254740993",
+  );
+  const { results, coverage } = audit({ source, crm, deals }, 15);
+  assert.deepEqual(results[0].flags, ["delay"]);
+  assert.match(
+    results[0].evidence,
+    /lead → CRM 2.*email → CRM 2.*phone → CRM 2.*18 min/,
+  );
+  assert.equal(coverage.deals, 1);
+  assert.deepEqual(
+    run(
+      meta,
+      contacts,
+      "Record ID,Associated Contact IDs\n9007199254740993,9007199254740992",
+    ).results[0].flags,
+    ["deal"],
+  );
+});
+test("Salesforce Contact and OpportunityContactRole with separate mobile and work numbers", () => {
+  const result = run(
+    meta,
+    "Id,Email,Phone,MobilePhone,OwnerId,CreatedDate\n003Example00001,buyer@example.org,2125550101,12125550100,005Example00001,2026-04-02T10:05:00.000+0000",
+    "OpportunityId,ContactId\n006Example00001,003Example00001",
+  );
+  assert.deepEqual(result.results[0].flags, ["clear"]);
+  assert.deepEqual(result.coverage, {
+    matched: 1,
+    owner: 1,
+    deals: 1,
+    timed: 1,
+    existing: 0,
+  });
+});
+test("Zoho secondary email and lookup ID, Pipedrive person-prefixed columns", () => {
+  for (const [contacts, deals] of [
+    [
+      "Record Id,Email,Secondary Email,Phone,Mobile,Contact Owner,Created Time\nzcrm_001,,buyer@example.org,,12125550100,,2026-04-02T10:01:00Z",
+      "Record Id,Contact Name.id\nzcrm_999,zcrm_001",
+    ],
+    [
+      "Person - ID,Person - Email (Work),Person - Phone (Mobile),Person - Owner,Person - Add time\n123,buyer@example.org,12125550100,,2026-04-02T10:01Z",
+      "Deal - ID,Person - ID\n456,123",
+    ],
+  ]) {
+    const { results, coverage } = run(meta, contacts, deals);
+    assert.deepEqual(results[0].flags, ["owner"]);
+    assert.equal(coverage.timed, 1);
+    assert.equal(coverage.deals, 1);
+    assert.match(results[0].evidence, /email → CRM 2.*phone → CRM 2/);
+  }
+});
+test("shared secondary numbers require review, repeated values in one contact do not", () => {
+  const crm =
+    "Email,Phone,Mobile Phone Number\nbuyer@example.org,12125550100,+12125550100";
+  assert.deepEqual(run(meta, crm).results[0].flags, ["clear"]);
+  assert.ok(
+    run(
+      meta,
+      crm + "\nother@example.org,,12125550100",
+    ).results[0].flags.includes("multiple"),
+  );
+  assert.deepEqual(
+    run(meta, "Mobile Phone Number\n12125550100").results[0].flags,
+    ["clear"],
+  );
+  assert.deepEqual(run("id\nl:123", "lead_id\n123").results[0].flags, [
+    "missing",
+  ]);
+});
+test("no implicit date order, local zone or rollover", () => {
+  const options = { offset: "-04:00", order: "MDY" };
+  assert.equal(
+    timestamp("04/02/2026 12:05 AM", options),
+    Date.parse("2026-04-02T04:05Z"),
+  );
+  assert.equal(
+    timestamp("02.04.2026 12:05 PM", { ...options, order: "DMY" }),
+    Date.parse("2026-04-02T16:05Z"),
+  );
+  assert.equal(
+    timestamp("2026-04-02T12:05Z", options),
+    Date.parse("2026-04-02T12:05Z"),
+  );
+  for (const [date, opt] of [
+    ["04/02/2026 10:00", { offset: "+02:00" }],
+    ["2026-04-02 10:00", {}],
+    ["02/29/2026 01:00", options],
+    ["04/02/2026 13:00 PM", options],
+  ])
+    assert.ok(Number.isNaN(timestamp(date, opt)));
+  assert.throws(
+    () =>
+      audit(
+        {
+          source: file("source", meta),
+          crm: { ...file("crm", "email\nbuyer@example.org"), offset: "+05:90" },
+        },
+        15,
+      ),
+    /offset/,
   );
 });

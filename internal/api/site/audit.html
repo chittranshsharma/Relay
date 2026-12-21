@@ -42,15 +42,18 @@
           <summary>How should I prepare my files?</summary>
           <p>
             Use UTF-8 or UTF-16 with a byte order mark. Include all relevant CRM
-            contacts, even older ones. Export opportunities with one contact ID
-            per row. Check that lead IDs come from the same system. Leave
-            unrelated columns unmapped.
+            contacts, even older ones. Use the original CSV to preserve long
+            IDs. For HubSpot deals include Associated Contact IDs. For
+            Salesforce export OpportunityContactRole with ContactId. For Zoho
+            and Pipedrive use the linked contact or person ID. Check that lead
+            IDs come from the same system. Leave unrelated columns unmapped.
           </p>
           <p>
             Relay trims IDs, ignores email case and strips phone punctuation.
-            Include country codes consistently. For timing, use timestamps with
-            a time zone, like 2026-04-12T14:00:00Z. Creation time cannot tell
-            you when a rep replied.
+            Include country codes consistently. Match Meta phone numbers against
+            both phone and mobile. For timing, use timestamps with a time zone,
+            like 2026-04-12T14:00:00Z. Creation time cannot tell you when a rep
+            replied.
           </p>
         </details>
         <label class="limit"

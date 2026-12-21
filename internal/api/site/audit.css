@@ -129,11 +129,13 @@ label {
   margin-bottom: 22px;
 }
 .map label {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 4px;
   font-size: 14px;
 }
 select,
+.map input,
 input[type="number"] {
   background: white;
   border: 1px solid #788297;
@@ -300,5 +302,19 @@ td:last-child {
   }
   #counts button {
     padding: 12px 4px;
+  }
+}
+
+.timing {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.map input {
+  width: 100%;
+}
+
+@media (max-width: 440px) {
+  .map {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

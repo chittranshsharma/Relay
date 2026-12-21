@@ -90,6 +90,41 @@ def verify(engine):
     page.click("#run")
     assert page.is_disabled("[data-filter=delay]")
     page.click("#reset")
+    meta = "id\tcreated_time\tform_id\temail\tphone_number\nl:123\t2026-04-02T10:00:00+0000\tf:1\tbuyer@example.org\tp:+12125550100"
+    for contacts, deals in [
+        (
+            "Record ID,Email,Additional Emails,Phone Number,Mobile Phone Number,Contact owner,Create Date,Facebook Lead ID\n001,,buyer@example.org,2125550101,12125550100,Kim,04/02/2026 3:55 PM,123",
+            "Record ID,Associated Contact IDs\n33,002;001",
+        ),
+        (
+            "Id,Email,Phone,MobilePhone,OwnerId,CreatedDate\n003abc,buyer@example.org,,12125550100,005abc,04/02/2026 3:55 PM",
+            "OpportunityId,ContactId\n006abc,003abc",
+        ),
+        (
+            "Record Id,Secondary Email,Mobile,Contact Owner,Created Time\nzcrm_01,buyer@example.org,12125550100,Kim,04/02/2026 3:55 PM",
+            "Contact Name.id\nzcrm_01",
+        ),
+        (
+            "Person - ID,Person - Email (Work),Person - Phone (Mobile),Person - Owner,Person - Add time\n1,buyer@example.org,12125550100,Kim,04/02/2026 3:55 PM",
+            "Deal - ID,Person - ID\n22,1",
+        ),
+    ]:
+        choose(0, meta, "utf-16")
+        choose(1, contacts, "utf-8-sig")
+        choose(2, deals)
+        page.wait_for_selector(".source:last-child select")
+        page.fill('[aria-label="CRM contacts — UTC offset"]', "+05:30")
+        page.select_option('[aria-label="CRM contacts — Date order"]', "MDY")
+        widths()
+        page.click("#run")
+        page.wait_for_selector("#summary")
+        evidence = page.inner_text("tbody")
+        assert "25 min" in evidence and "Slow creation" in evidence
+        assert "email → CRM 2" in evidence and "phone → CRM 2" in evidence
+        assert "No opportunity" not in evidence
+        assert "1 checked for opportunities" in page.inner_text("#coverage")
+        assert "1 checked for owners" in page.inner_text("#coverage")
+        page.click("#reset")
     assert page.locator("select option").count() == 0
     assert page.evaluate(
         "Array.from(document.querySelectorAll('input[type=file]')).every(f=>!f.files.length)&&!localStorage.length&&!sessionStorage.length"
