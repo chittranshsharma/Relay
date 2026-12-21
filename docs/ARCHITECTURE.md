@@ -2,7 +2,7 @@
 
 ## Browser audit
 
-Both servers embed [the audit](../internal/api/site/audit.html). Its page policy blocks connections and form submissions. The browser reads files into memory and creates a local download from generated labels and record numbers. No customer values are interpolated into HTML or exported. The audit has no storage, CRM writes, AI calls or dependency on the delivery ledger.
+Both servers embed [the audit](../internal/api/site/audit.html). Its page policy blocks connections and form submissions. The browser reads files into memory and creates a local download from generated labels and record numbers. No customer values are interpolated into HTML or exported. Standalone audits run in memory without CRM writes, AI calls or a dependency on the delivery ledger. The optional browser workspace stores client preferences and explicitly saved aggregate counts.
 
 [Matching](../internal/api/site/audit-core.mjs) indexes each identifier separately, storing a first record and a count per key to bound work on repeated values. IDs are case sensitive. Email ignores case, and phone matching removes formatting while retaining country digits. One matching key is sufficient when other comparable keys agree. Missing usable keys, conflicts, repeated CRM contact IDs and multiple candidates require review. Repeated source IDs flag every occurrence. Counts describe submissions, so several submissions can match the same person.
 
@@ -21,6 +21,12 @@ Recovery requires an earlier missing match and a later unambiguous match. Other 
 [Aggregation](../internal/api/site/agency.mjs) uses the full current audit and, when selected, comparison categories. It counts normalized identifiers across all submissions and excludes repeated keys from revenue eligibility. Only unmatched submissions with no repeated mapped keys qualify. An unavailable match check or a wholly excluded unmatched population produces an unavailable estimate. Money uses integer hundredths and the close rate uses basis points, with one half-up rounding step at the end.
 
 [The report editor](../internal/api/site/agency-ui.mjs) renders only aggregate results, entered branding and assumptions. A local canvas renders the logo. Print CSS hides the editor and audit tables. The browser handles PDF creation. Reset and page exit clear the form and report state.
+
+### Agency workspace
+
+The [workspace](../internal/api/site/workspace.mjs) opens IndexedDB on workspace access. Version 1 of `relay-agency` uses a client ID as the key. A profile holds a name, agency name, color, optional resized logo pixels, revision and dated audit totals. Each mutation checks the stored revision in a read-write transaction. A stale tab must refresh its workspace before writing. Browser storage is shared by the origin and browser profile. Client selection organizes local work and provides no access control.
+
+Explicit saves project the current audit onto a fixed list of counts and a delay threshold. The charts divide missing matches by comparable submissions, flagged records by all submissions, unassigned records by records with an owner check and slow records by timed submissions. Each saved date has equal spacing. Zero coverage leaves a gap, and the delay line breaks when its threshold changes. Deleting a profile removes its saved history and branding together.
 
 ## Current boundary
 

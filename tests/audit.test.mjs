@@ -1,3 +1,4 @@
+import { totals, trend, profile } from "../internal/api/site/workspace.mjs";
 import { summarize, estimate } from "../internal/api/site/agency.mjs";
 import {
   snapshot,
@@ -421,4 +422,42 @@ test("agency comparison uses the later audit and counts overlapping issues once 
   assert.equal(model.eligible, 1);
   assert.match(model.summary, /3 records paired/);
   assert.equal(summarize(b).movement, null);
+});
+
+test("history keeps only aggregate counts and excludes unusable keys from the unmatched rate", () => {
+  const data = run(
+    "id,email\nsecret,a@example.org\n2,b@example.org\n3,invalid",
+    "email,owner\na@example.org,",
+  );
+  const entry = totals(data, "2026-03-01");
+  assert.deepEqual(entry, {
+    date: "2026-03-01",
+    total: 3,
+    matched: 1,
+    review: 3,
+    missing: 1,
+    comparable: 2,
+    unassigned: 1,
+    owners: 1,
+    late: 0,
+    timed: 0,
+    limit: 15,
+  });
+  assert.equal(trend([entry], "missing")[0].rate, 50);
+  assert.equal(trend([entry], "late")[0].rate, null);
+  assert.equal(trend([entry], "unassigned")[0].rate, 100);
+  assert.equal(trend([entry], "review")[0].rate, 100);
+  assert.throws(() => totals(data, "2026-02-29"));
+  assert.throws(() => totals(data, ""));
+});
+test("trend dates sort without mutating history, measured zero is distinct from no coverage", () => {
+  const data = run("id\n001", "lead_id\n001");
+  const rows = [totals(data, "2026-04-01"), totals(data, "2025-12-01")];
+  const chart = trend(rows, "missing");
+  assert.equal(chart[0].date, "2025-12-01");
+  assert.equal(rows[0].date, "2026-04-01");
+  assert.equal(chart[0].rate, 0);
+  assert.equal(trend(rows, "unassigned")[0].rate, null);
+  assert.throws(() => profile("   ", "", "blue"));
+  assert.equal(profile("  Agency  ", " Example ", "forest").name, "Agency");
 });

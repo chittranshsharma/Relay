@@ -6,6 +6,7 @@
     <title>Free lead leak audit · Relay</title>
     <link rel="stylesheet" href="/site/style.css" />
     <link rel="stylesheet" href="/site/audit.css" />
+    <link rel="stylesheet" href="/site/workspace.css" />
     <script type="module" src="/site/audit.mjs"></script>
   </head>
   <body>
@@ -15,253 +16,351 @@
           <path d="M1 3h41L28 30H17l9-17H7zM8 17h12l-5 9z" /></svg
         >Relay</a
       >
-      <a href="/">Back to home</a>
+      <button class="link" id="workspaceOpen">Agency workspace</button>
     </header>
     <main class="wrap">
       <noscript>Enable JavaScript to run the audit in your browser.</noscript>
-      <section id="setup">
+      <section id="workspace" hidden>
         <div class="intro">
           <div>
-            <h1>Lead leak <em>audit</em></h1>
+            <h1 tabindex="-1" id="workTitle">Agency <em>workspace</em></h1>
             <p>
-              Run one audit or compare two. Start with the earlier exports. Your
-              files stay in this tab.
+              Keep client profiles and selected audit totals in this browser.
+              Anyone using this browser profile can see them. Clearing site data
+              removes them.
             </p>
           </div>
-          <img src="/site/courier.png" alt="" />
         </div>
-        <div class="slip">
-          <strong id="stage">Choose your exports</strong
-          ><a href="#sample" id="sample">Try sample data</a>
-        </div>
-        <p class="muted">
-          Use CSV or TSV files with headers. Up to 5 MB and 20,000 rows each.
-        </p>
-        <p class="muted" id="baseline" hidden></p>
-        <div id="files"></div>
-        <details>
-          <summary>How should I prepare my files?</summary>
-          <p>
-            Use UTF-8 or UTF-16 with a byte order mark. Include all relevant CRM
-            contacts, even older ones. Use the original CSV to preserve long
-            IDs. For HubSpot deals include Associated Contact IDs. For
-            Salesforce export OpportunityContactRole with ContactId. For Zoho
-            and Pipedrive use the linked contact or person ID. Check that lead
-            IDs come from the same system. Leave unrelated columns unmapped.
-          </p>
-          <p>
-            Relay trims IDs, ignores email case and strips phone punctuation.
-            Include country codes consistently. Match Meta phone numbers against
-            both phone and mobile. For timing, use timestamps with a time zone,
-            like 2026-04-12T14:00:00Z. Creation time cannot tell you when a rep
-            replied.
-          </p>
-        </details>
-        <label class="limit"
-          >Flag creation delays over
-          <input id="minutes" type="number" value="15" min="1" max="10080" />
-          minutes</label
-        >
-        <p id="error" role="alert"></p>
-        <div class="actions">
-          <button class="primary" id="run">Run free audit →</button
-          ><button class="link reset" id="clear">Clear files</button>
-        </div>
-      </section>
-      <section id="results" hidden>
-        <div class="slip">
-          <h1 tabindex="-1" id="headline">Audit report</h1>
-          <span id="stamp">LOCAL</span>
-        </div>
-        <p id="summary"></p>
-        <div id="counts"></div>
-        <div id="coverage"></div>
-        <p class="muted" id="guide">
-          Counts can overlap. A dash means no rows could be checked. No match
-          means no match in these files. Check the live CRM before making
-          changes.
-        </p>
-        <div class="actions">
-          <button class="primary" id="download">Download full CSV ↓</button>
-          <button class="link" id="agencyOpen">Create PDF report</button>
-          <button class="link" hidden id="toggle"></button>
-          <button class="link" id="edit">Edit columns</button>
-          <button class="link reset" id="reset">Start over</button>
-        </div>
-        <p class="muted">
-          The CSV includes record numbers and findings. Names, IDs and contact
-          details are excluded.
-        </p>
-        <div id="comparePanel">
-          <h3>Compare with a later audit</h3>
-          <p class="muted">
-            Use the same business and export scope. A unique lead ID is best.
-            Email or phone can group different submissions from one person.
-          </p>
-          <div class="actions">
-            <label
-              >Match by
-              <select id="join"></select
-            ></label>
-            <button id="pin" class="primary">
-              Keep this audit &amp; continue →
-            </button>
-          </div>
-          <p role="alert" id="compareError" class="warning"></p>
-        </div>
-        <div class="toolbar">
-          <label
-            >Show
-            <select id="filter"></select></label
-          ><span id="range" role="status"></span>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Lead row</th>
-              <th>Findings</th>
-              <th>Evidence</th>
-              <th>Next steps</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-        <p class="muted">
-          Rows count records from 2, skipping blank lines. CRM numbers refer to
-          your contacts export.
-        </p>
-        <div class="actions" id="pages">
-          <button class="link" id="prev">← Previous</button
-          ><button class="link" id="next">Next →</button>
-        </div>
-      </section>
-      <section id="agency" hidden>
-        <div id="editor">
-          <div class="slip">
-            <h1 tabindex="-1" id="agencyTitle">Client report</h1>
-            <button class="link" id="agencyBack">Back to results</button>
-          </div>
-          <p class="muted">
-            The report covers all records, including filtered rows. The PDF
-            includes your branding, assumptions and aggregate findings.
-          </p>
-          <form id="branding" autocomplete="off">
-            <div class="map">
-              <label
-                >Agency name<input
-                  id="agencyName"
-                  maxlength="52"
-                  placeholder="Your agency"
-              /></label>
+        <div id="desk">
+          <aside>
+            <div class="deskLine">
+              <h2 class="sectionTitle">Clients</h2>
+              <button class="link" id="addClient">+ New</button>
+            </div>
+            <div id="clients"></div>
+          </aside>
+          <div id="clientBody">
+            <form id="profile" autocomplete="off" hidden>
+              <h2 id="profileTitle">New client</h2>
               <label
                 >Client name<input
-                  id="clientName"
+                  id="profileName"
+                  required
                   maxlength="52"
-                  placeholder="Client or project"
+                  placeholder="Company or project"
               /></label>
               <label
-                >Reporting period<input
-                  id="period"
-                  maxlength="44"
-                  placeholder="April 2026"
+                >Agency name (optional)<input id="profileAgency" maxlength="52"
               /></label>
               <label
-                >Brand color<select id="accent">
+                >Report color<select id="profileAccent">
                   <option value="blue">Cobalt</option>
                   <option value="forest">Forest</option>
                   <option value="plum">Plum</option>
                   <option value="ink">Ink</option>
                 </select></label
               >
-              <label
-                >Logo (PNG or JPEG, 2 MB)<input
-                  type="file"
-                  id="logo"
-                  accept="image/png,image/jpeg"
-              /></label>
-              <button type="button" class="link" id="removeLogo" hidden>
-                Remove logo
-              </button>
+              <p class="muted">
+                Add a logo in the PDF editor. Audit history stays empty until
+                you save individual audits.
+              </p>
+              <div class="actions">
+                <button class="primary" id="saveProfile">Save client</button
+                ><button class="link" type="button" id="cancelProfile">
+                  Cancel
+                </button>
+              </div>
+            </form>
+            <div id="client" hidden>
+              <div class="deskLine">
+                <div>
+                  <h2 id="selectedName"></h2>
+                  <p id="brandInfo" class="muted"></p>
+                </div>
+                <button class="primary" id="clientAudit">Start audit →</button>
+              </div>
+              <div class="deskLine" id="trendHeading">
+                <h3>Trends</h3>
+                <select aria-label="Trend metric" id="metric"></select>
+              </div>
+              <div id="chart"></div>
+              <p class="muted" id="chartNote"></p>
+              <div class="deskLine">
+                <h3>Audit history</h3>
+                <button class="link" id="eraseHistory">Clear history</button>
+              </div>
+              <div id="entries"></div>
+              <div class="actions">
+                <button class="link" id="editClient">Edit profile</button
+                ><button class="link" id="deleteClient">Delete client</button>
+              </div>
             </div>
-            <h3>Estimate revenue at risk</h3>
-            <p class="muted">
-              Optional. Use your historical close rate for comparable leads. The
-              estimate excludes unmatched submissions that share a lead ID,
-              email or phone with another submission.
-            </p>
-            <div class="map">
-              <label
-                >Average deal value<input
-                  id="dealValue"
-                  inputmode="decimal"
-                  maxlength="16"
-                  placeholder="e.g. 2500"
-              /></label>
-              <label
-                >Close rate (%)<input
-                  id="closeRate"
-                  inputmode="decimal"
-                  maxlength="16"
-                  placeholder="e.g. 12.5"
-              /></label>
-              <label
-                >Currency<select id="currency">
-                  <option>USD</option>
-                  <option>INR</option>
-                  <option>EUR</option>
-                  <option>GBP</option>
-                  <option>CAD</option>
-                  <option>AUD</option>
-                  <option>AED</option>
-                  <option>SGD</option>
-                  <option>BRL</option>
-                  <option>ZAR</option>
-                </select></label
-              >
-            </div>
-          </form>
-          <p role="alert" id="agencyError" class="warning"></p>
-          <div class="actions">
-            <button class="primary" id="savePDF">Print / Save PDF</button
-            ><span class="muted"
-              >Choose Save as PDF and turn off browser headers and
-              footers.</span
-            >
+            <p role="alert" class="warning" id="workspaceError"></p>
           </div>
-        </div>
-        <div id="sheet">
-          <div class="letterhead">
-            <canvas id="mark" hidden></canvas><strong id="byline"></strong
-            ><span id="issued"></span>
-          </div>
-          <h2 id="reportTitle"></h2>
-          <p id="recipient"></p>
-          <h3>Executive summary</h3>
-          <p id="narrative"></p>
-          <div class="figures" id="totals"></div>
-          <div id="movementWrap">
-            <h3>Changes since the earlier audit</h3>
-            <div class="figures" id="movement"></div>
-          </div>
-          <div id="risk" hidden>
-            <h3>Estimated revenue at risk</h3>
-            <strong id="amount"></strong>
-            <p id="formula"></p>
-            <p class="fine" id="caveat"></p>
-          </div>
-          <div class="brief">
-            <div>
-              <h3>Checks and coverage</h3>
-              <div id="breakdown"></div>
-            </div>
-            <div>
-              <h3>Recommended actions</h3>
-              <ol id="priorities"></ol>
-            </div>
-          </div>
-          <p class="fine" id="limitations"></p>
         </div>
       </section>
+      <div id="auditViews">
+        <div id="activeBar" hidden>
+          Auditing for <strong id="activeName"></strong>
+        </div>
+        <section id="setup">
+          <div class="intro">
+            <div>
+              <h1>Lead leak <em>audit</em></h1>
+              <p>
+                Run one audit or compare two. Start with the earlier exports.
+                Your files stay in this tab.
+              </p>
+            </div>
+            <img src="/site/courier.png" alt="" />
+          </div>
+          <div class="slip">
+            <strong id="stage">Choose your exports</strong
+            ><a href="#sample" id="sample">Try sample data</a>
+          </div>
+          <p class="muted">
+            Use CSV or TSV files with headers. Up to 5 MB and 20,000 rows each.
+          </p>
+          <p class="muted" id="baseline" hidden></p>
+          <div id="files"></div>
+          <details>
+            <summary>How should I prepare my files?</summary>
+            <p>
+              Use UTF-8 or UTF-16 with a byte order mark. Include all relevant
+              CRM contacts, even older ones. Use the original CSV to preserve
+              long IDs. For HubSpot deals include Associated Contact IDs. For
+              Salesforce export OpportunityContactRole with ContactId. For Zoho
+              and Pipedrive use the linked contact or person ID. Check that lead
+              IDs come from the same system. Leave unrelated columns unmapped.
+            </p>
+            <p>
+              Relay trims IDs, ignores email case and strips phone punctuation.
+              Include country codes consistently. Match Meta phone numbers
+              against both phone and mobile. For timing, use timestamps with a
+              time zone, like 2026-04-12T14:00:00Z. Creation time cannot tell
+              you when a rep replied.
+            </p>
+          </details>
+          <label class="limit"
+            >Flag creation delays over
+            <input id="minutes" type="number" value="15" min="1" max="10080" />
+            minutes</label
+          >
+          <p id="error" role="alert"></p>
+          <div class="actions">
+            <button class="primary" id="run">Run free audit →</button
+            ><button class="link reset" id="clear">Clear files</button>
+          </div>
+        </section>
+        <section id="results" hidden>
+          <div class="slip">
+            <h1 tabindex="-1" id="headline">Audit report</h1>
+            <span id="stamp">LOCAL</span>
+          </div>
+          <p id="summary"></p>
+          <div id="counts"></div>
+          <div id="coverage"></div>
+          <p class="muted" id="guide">
+            Counts can overlap. A dash means no rows could be checked. No match
+            means no match in these files. Check the live CRM before making
+            changes.
+          </p>
+          <div class="actions">
+            <button class="primary" id="download">Download full CSV ↓</button>
+            <button class="link" id="agencyOpen">Create PDF report</button>
+            <button class="link" hidden id="toggle"></button>
+            <button class="link" id="edit">Edit columns</button>
+            <button class="link reset" id="reset">Start over</button>
+          </div>
+          <p class="muted">
+            The CSV includes record numbers and findings. Names, IDs and contact
+            details are excluded.
+          </p>
+          <div id="historySave" hidden>
+            <label>Audit date <input type="date" id="auditDate" /></label>
+            <button id="saveAudit" class="link">Save audit totals</button>
+            <span id="auditScope" class="muted"></span
+            ><span id="historyMessage" role="status"></span>
+          </div>
+          <div id="comparePanel">
+            <h2 class="sectionTitle">Compare with a later audit</h2>
+            <p class="muted">
+              Use the same business and export scope. A unique lead ID is best.
+              Email or phone can group different submissions from one person.
+            </p>
+            <div class="actions">
+              <label
+                >Match by
+                <select id="join"></select
+              ></label>
+              <button id="pin" class="primary">
+                Keep this audit &amp; continue →
+              </button>
+            </div>
+            <p role="alert" id="compareError" class="warning"></p>
+          </div>
+          <div class="toolbar">
+            <label
+              >Show
+              <select id="filter"></select></label
+            ><span id="range" role="status"></span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Lead row</th>
+                <th>Findings</th>
+                <th>Evidence</th>
+                <th>Next steps</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <p class="muted">
+            Rows count records from 2, skipping blank lines. CRM numbers refer
+            to your contacts export.
+          </p>
+          <div class="actions" id="pages">
+            <button class="link" id="prev">← Previous</button
+            ><button class="link" id="next">Next →</button>
+          </div>
+        </section>
+        <section id="agency" hidden>
+          <div id="editor">
+            <div class="slip">
+              <h1 tabindex="-1" id="agencyTitle">Client report</h1>
+              <button class="link" id="agencyBack">Back to results</button>
+            </div>
+            <p class="muted">
+              The report covers all records, including filtered rows. The PDF
+              includes your branding, assumptions and aggregate findings.
+            </p>
+            <form id="branding" autocomplete="off">
+              <div class="map">
+                <label
+                  >Agency name<input
+                    id="agencyName"
+                    maxlength="52"
+                    placeholder="Your agency"
+                /></label>
+                <label
+                  >Client name<input
+                    id="clientName"
+                    maxlength="52"
+                    placeholder="Client or project"
+                /></label>
+                <label
+                  >Reporting period<input
+                    id="period"
+                    maxlength="44"
+                    placeholder="April 2026"
+                /></label>
+                <label
+                  >Brand color<select id="accent">
+                    <option value="blue">Cobalt</option>
+                    <option value="forest">Forest</option>
+                    <option value="plum">Plum</option>
+                    <option value="ink">Ink</option>
+                  </select></label
+                >
+                <label
+                  >Logo (PNG or JPEG, 2 MB)<input
+                    type="file"
+                    id="logo"
+                    accept="image/png,image/jpeg"
+                /></label>
+                <button type="button" class="link" id="removeLogo" hidden>
+                  Remove logo
+                </button>
+              </div>
+              <h2 class="sectionTitle">Estimate revenue at risk</h2>
+              <p class="muted">
+                Optional. Use your historical close rate for comparable leads.
+                The estimate excludes unmatched submissions that share a lead
+                ID, email or phone with another submission.
+              </p>
+              <div class="map">
+                <label
+                  >Average deal value<input
+                    id="dealValue"
+                    inputmode="decimal"
+                    maxlength="16"
+                    placeholder="e.g. 2500"
+                /></label>
+                <label
+                  >Close rate (%)<input
+                    id="closeRate"
+                    inputmode="decimal"
+                    maxlength="16"
+                    placeholder="e.g. 12.5"
+                /></label>
+                <label
+                  >Currency<select id="currency">
+                    <option>USD</option>
+                    <option>INR</option>
+                    <option>EUR</option>
+                    <option>GBP</option>
+                    <option>CAD</option>
+                    <option>AUD</option>
+                    <option>AED</option>
+                    <option>SGD</option>
+                    <option>BRL</option>
+                    <option>ZAR</option>
+                  </select></label
+                >
+              </div>
+            </form>
+            <div id="storeBrand" hidden>
+              <button class="link" id="saveBrand"></button>
+              <span role="status" id="brandMessage"></span>
+              <p class="muted">
+                Save agency name, color and logo only. Period and financial
+                assumptions stay in this tab.
+              </p>
+            </div>
+            <p role="alert" id="agencyError" class="warning"></p>
+            <div class="actions">
+              <button class="primary" id="savePDF">Print / Save PDF</button
+              ><span class="muted"
+                >Choose Save as PDF and turn off browser headers and
+                footers.</span
+              >
+            </div>
+          </div>
+          <div id="sheet">
+            <div class="letterhead">
+              <canvas id="mark" hidden></canvas><strong id="byline"></strong
+              ><span id="issued"></span>
+            </div>
+            <h2 id="reportTitle"></h2>
+            <p id="recipient"></p>
+            <h3>Executive summary</h3>
+            <p id="narrative"></p>
+            <div class="figures" id="totals"></div>
+            <div id="movementWrap">
+              <h3>Changes since the earlier audit</h3>
+              <div class="figures" id="movement"></div>
+            </div>
+            <div id="risk" hidden>
+              <h3>Estimated revenue at risk</h3>
+              <strong id="amount"></strong>
+              <p id="formula"></p>
+              <p class="fine" id="caveat"></p>
+            </div>
+            <div class="brief">
+              <div>
+                <h3>Checks and coverage</h3>
+                <div id="breakdown"></div>
+              </div>
+              <div>
+                <h3>Recommended actions</h3>
+                <ol id="priorities"></ol>
+              </div>
+            </div>
+            <p class="fine" id="limitations"></p>
+          </div>
+        </section>
+      </div>
     </main>
   </body>
 </html>

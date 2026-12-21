@@ -28,6 +28,16 @@ The [landing page](http://127.0.0.1:8080/#demo) also compares a blind retry with
 
 For a terminal-only comparison, run `go run ./cmd/relay demo`.
 
+### Agency workspace
+
+Open the [workspace](http://127.0.0.1:8080/audit#workspace) or choose **Agency workspace** from the audit page. Create a client, set the agency name and report color, then start an audit. From the PDF editor you can save a resized logo and branding for the selected client.
+
+History is optional. Choose an audit date and save totals explicitly. Relay asks before replacing the same date. For comparisons, only the later audit is saved. Switch between unmatched, review, unassigned and slow creation rates. The chart shows up to 12 recent dates. The list includes every saved date and the counts behind each rate.
+
+![Local workspace showing six synthetic audits](docs/workspace.png)
+
+Profiles, branding and dated totals stay in IndexedDB for the current browser profile and origin. Use the same hostname and port to return. Anyone with access to that browser profile can view them. Clearing site data or ending a private session can remove saved records. Delete individual dates, clear a client’s history or delete the client from the workspace. Source files, identifiers, comparison keys and revenue inputs stay out of storage. Keep the original exports for record-level comparisons.
+
 ### Compare two audits
 
 [Try the sample comparison](http://127.0.0.1:8080/audit#compare) or run the earlier audit and choose **Keep this audit & continue**. Select the same business and export scope for the later audit. Use a unique source lead ID where possible. Email and phone can be shared or reused. Both runs need the original exports because the downloaded CSV omits identifiers. The earlier audit lasts only for this tab until reset, navigation or reload.
@@ -68,7 +78,7 @@ A deal name or deal ID cannot substitute for a contact ID. Use the same ID repre
 
 ## Roadmap
 
-- **Available locally** — browser lead audit, audit comparisons, branded PDF reports, revenue scenarios, downloadable findings, interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review, tenant statistics and a browser delivery inbox. The destination is a loopback CRM simulator.
+- **Available locally** — browser lead audit, client workspaces, local trend charts, audit comparisons, branded PDF reports, revenue scenarios, downloadable findings, interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review, tenant statistics and a browser delivery inbox. The destination is a loopback CRM simulator.
 - **Next** — validate additional account-specific layouts with consented, anonymized samples.
 - **Then** — authenticated operator review, audited rechecks and a continuously running worker.
 - **Later** — validate a real CRM’s lookup guarantees in a sandbox before allowing external writes.
@@ -266,7 +276,7 @@ To restrict HTTP intake, status, inbox data and timelines to one tenant, configu
 
 ## Verification
 
-Run `node --test tests/audit.test.mjs` with Node 22+ for parsing, matching and export checks. The optional end-to-end test uses Python Playwright. With the site running, install Playwright and its Chromium, Firefox and WebKit browsers in a test environment, then run `python tests/audit_browser.py` with the same port setting. It checks responsive layout, imported files, filters, redacted downloads and network isolation.
+Run `node --test tests/audit.test.mjs` with Node 22+ for parsing, matching and export checks. The optional end-to-end test uses Python Playwright. With the site running, install Playwright and its Chromium, Firefox and WebKit browsers in a test environment, then run `python tests/audit_browser.py` and `python tests/workspace_browser.py` with the same port setting. These tests cover layout, file handling, network isolation, downloads, profile separation, history, branding, deletion and stale tabs.
 
 The PostgreSQL tests require `RELAY_TEST_DATABASE_URL`. Without it, Go prints skips under `-v`. Each database test creates and removes its own randomly named schema. Point this variable only at a disposable test database where the role can create schemas.
 

@@ -1,0 +1,228 @@
+#workspace .intro {
+  margin-bottom: 42px;
+}
+#workspace .intro p {
+  max-width: 680px;
+}
+#workspace h1 {
+  font-size: clamp(36px, 5.2vw, 62px);
+}
+#workspace h2:not(.sectionTitle) {
+  font-size: clamp(30px, 3vw, 42px);
+  overflow-wrap: anywhere;
+}
+#desk {
+  display: grid;
+  grid-template-columns: minmax(180px, 24%) minmax(0, 1fr);
+  gap: 5%;
+  border-top: 2px solid var(--ink);
+  padding-top: 28px;
+}
+#desk aside {
+  padding-right: 24px;
+  border-right: 1px solid var(--line);
+}
+.deskLine,
+#historySave {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.deskLine > div {
+  min-width: 0;
+}
+#clients {
+  margin-top: 16px;
+  display: grid;
+  gap: 3px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#clients button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: none;
+  border: none;
+  padding: 12px;
+  color: var(--ink);
+  border-radius: 5px;
+}
+#clients button:hover {
+  background: #e9edf7;
+}
+#clients [aria-pressed="true"] {
+  background: var(--blue);
+  color: white;
+}
+#clients [aria-pressed="true"]:hover {
+  background: #103aa9;
+}
+#profile {
+  max-width: 490px;
+}
+#profile label {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#profile input,
+#auditDate {
+  width: 100%;
+  height: 46px;
+  background: white;
+  border: 1px solid #788297;
+  border-radius: 5px;
+  padding: 8px;
+}
+#trendHeading {
+  margin-top: 32px;
+}
+#brandInfo,
+#historySave,
+#storeBrand,
+#activeBar {
+  overflow-wrap: anywhere;
+}
+#brandInfo {
+  margin: 5px 0;
+}
+#chart {
+  margin-top: 16px;
+  color: var(--blue);
+}
+#chart p:not(:only-child) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  font:
+    550 24px/1.3 Fraunces,
+    serif;
+  margin-bottom: 18px;
+}
+#chart p span {
+  color: #48536a;
+  font:
+    600 14px Manrope,
+    sans-serif;
+}
+#saveAudit {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#chart svg {
+  display: block;
+  width: 100%;
+  max-height: 245px;
+}
+#chart text {
+  font:
+    14px Manrope,
+    sans-serif;
+  fill: #384561;
+}
+#chart p:only-child {
+  border-block: 1px dashed var(--line);
+  padding: 32px 0;
+  font:
+    500 24px/1.28 Fraunces,
+    serif;
+}
+#chartNote {
+  margin: 14px 0 28px;
+}
+#entries {
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#entries > div {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr auto;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  align-items: center;
+  padding: 10px 0;
+}
+#entries > div b {
+  text-align: right;
+  padding-right: 10px;
+}
+#deleteClient,
+#eraseHistory {
+  color: #982e13;
+}
+#historySave,
+#activeBar,
+#storeBrand {
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+  margin: 16px 0;
+}
+#historySave {
+  justify-content: start;
+  gap: 20px;
+}
+#historySave label {
+  flex-wrap: wrap;
+}
+#auditDate {
+  width: auto;
+}
+#activeBar {
+  margin-top: 0;
+  color: var(--blue);
+}
+#brandMessage,
+#historyMessage {
+  font-weight: 700;
+  font-size: 14px;
+}
+#saveBrand {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  #desk {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  #desk aside {
+    border: none;
+    padding: 0;
+  }
+  #clients {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 6px;
+    margin: 0 -6px;
+  }
+  #clients button {
+    flex: none;
+    max-width: 200px;
+  }
+  #entries > div {
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    font-size: 15px;
+  }
+  #entries > div b {
+    text-align: left;
+  }
+  #entries > div button {
+    text-align: left;
+  }
+  #chart text {
+    font-size: 19px;
+  }
+  #workspace .intro {
+    margin-bottom: 22px;
+    padding: 0;
+  }
+}
+@media print {
+  body:has(#agency:not([hidden])) #activeBar {
+    display: none;
+  }
+}

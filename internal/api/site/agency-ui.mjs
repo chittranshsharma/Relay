@@ -172,3 +172,30 @@ $("agencyBack").onclick = () => {
   $("results").hidden = false;
   $("agencyOpen").focus();
 };
+
+export function readBrand() {
+  if (logoStatus) throw Error(logoStatus);
+  const mark = $("mark");
+  return {
+    agency: $("agencyName").value.trim(),
+    accent: $("accent").value,
+    logo: mark.hidden
+      ? null
+      : mark.getContext("2d").getImageData(0, 0, mark.width, mark.height),
+  };
+}
+export function applyBrand(client) {
+  clearLogo();
+  $("agencyName").value = client.agency;
+  $("clientName").value = client.name;
+  $("accent").value = client.accent;
+  if (client.logo) {
+    const mark = $("mark");
+    mark.width = client.logo.width;
+    mark.height = client.logo.height;
+    mark.getContext("2d").putImageData(client.logo, 0, 0);
+    mark.hidden = false;
+    $("removeLogo").hidden = false;
+  }
+  update();
+}

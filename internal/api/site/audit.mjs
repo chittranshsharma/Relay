@@ -1,3 +1,4 @@
+import { workspace } from "./workspace-ui.mjs";
 import { openAgency, clearAgency } from "./agency-ui.mjs";
 import { snapshot, compare, changes, comparisonCSV } from "./compare.mjs";
 import { fields, parse, guess, audit, checks, report } from "./audit-core.mjs";
@@ -32,7 +33,13 @@ let baseline = null,
 const guide = $("#guide").textContent;
 const size = 20;
 const inputs = {};
-function clear() {
+const desk = workspace({
+  audit: () => (example ? null : latest),
+  reset: () => clear(),
+  dirty: () => !!(baseline || latest || Object.keys(files).length),
+});
+function clear(keepClient = false) {
+  if (keepClient !== true) desk.detach();
   clearAgency();
   baseline = null;
   latest = null;
@@ -257,6 +264,7 @@ function run() {
       ? compare(baseline, snapshot(data, baseline.key))
       : null;
     latest = data;
+    desk.prepare();
     results = data.results;
     showReport(!!comparisons);
   } catch (err) {
@@ -265,6 +273,9 @@ function run() {
 }
 function showReport(isComparison) {
   comparing = isComparison;
+  $("#auditScope").textContent = baseline
+    ? "Saves the later audit only."
+    : "Saves counts only, without lead details.";
   const data = latest,
     limit = data.limit;
   $("#stamp").textContent = example ? "SAMPLE" : "LOCAL";
@@ -390,7 +401,8 @@ function keepEarlier() {
   const key = $("#join").value;
   const saved = snapshot(latest, key);
   const demoMode = example;
-  clear();
+  clear(true);
+  desk.restore();
   baseline = saved;
   $("#minutes").value = saved.limit;
   if (demoMode) {
@@ -477,9 +489,11 @@ $("#sample").onclick = (e) => {
   e.preventDefault();
   demo();
 };
-window.addEventListener("pagehide", clear);
+window.addEventListener("pagehide", () => clear());
 clear();
 if (location.hash === "#sample" || location.hash === "#compare") {
   demo();
   if (location.hash === "#compare") keepEarlier();
 }
+
+if (location.hash === "#workspace") desk.open();
