@@ -60,7 +60,7 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	if args[0] == "site" {
-		return serve(ctx, "127.0.0.1:8080", "Relay", api.Site())
+		return serveLocal(ctx, "Relay", api.Site())
 	}
 	if args[0] == "fake-crm" {
 		return serve(ctx, crmAddr, "fake CRM (drops first reply)", fakecrm.New(fakecrm.Drop))
@@ -156,6 +156,10 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	return serveLocal(ctx, "local intake", handler)
+}
+
+func serveLocal(ctx context.Context, name string, handler http.Handler) error {
 	port := os.Getenv("RELAY_HTTP_PORT")
 	if port == "" {
 		port = "8080"
@@ -164,7 +168,7 @@ func run(ctx context.Context, args []string) error {
 	if err != nil || n == 0 {
 		return errors.New("RELAY_HTTP_PORT must be 1–65535")
 	}
-	return serve(ctx, "127.0.0.1:"+port, "local intake", handler)
+	return serve(ctx, "127.0.0.1:"+port, name, handler)
 }
 
 func backfill(ctx context.Context, store relay.IntakeLedger, tenant, path string) error {

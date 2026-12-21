@@ -1,10 +1,10 @@
 # Relay
 
-Relay is a local Go service for getting form leads into a CRM. If the CRM saves a lead but its reply disappears, a blind retry can create a duplicate. Relay checks for evidence before writing again and flags uncertain cases for review.
+Relay compares lead submissions with CRM exports in your browser. Find missing contacts, possible duplicates and slow handoffs, then download a review list without customer details. The separate Go delivery engine demonstrates how to recover safely when a CRM reply disappears.
 
 ![Relay landing page with a blue carrier pigeon delivering a letter](docs/preview.png)
 
-## Try the browser demo
+## Run a free lead leak audit
 
 With Git and Go 1.26 installed, run the following in a terminal.
 
@@ -14,15 +14,25 @@ cd Relay
 go run ./cmd/relay site
 ```
 
-Open [127.0.0.1:8080](http://127.0.0.1:8080). Choose what happened to the original write and compare a blind retry with Relay’s decision. The demo uses the same recovery policy as the worker, with synthetic CRM responses. It runs without PostgreSQL, API keys or a JavaScript build. Press Ctrl+C before starting the API on the same port.
+Open [the audit](http://127.0.0.1:8080/audit) or [try six sample leads](http://127.0.0.1:8080/audit#sample). Both work without a database, third-party scripts, AI services or a frontend build. Set `RELAY_HTTP_PORT` to change the loopback port.
+
+1. Choose lead and CRM exports from the same business. Use CSV, semicolon-separated or tab-separated files with headers. Each file supports 5 MB, 20,000 data rows, 200 columns and 500,000 cells. Use UTF-8 or BOM-marked UTF-16.
+2. Confirm the suggested columns. Share at least one identifier across the two files. Keep source lead IDs distinct from CRM contact IDs. To check opportunities, add a third export linked by contact ID.
+3. Review flags by record number. The CSV download includes every result, independent of filters. Verify missing records in the live system before acting. A limited export can hide existing contacts. Creation delay measures the time from submission to contact creation, never sales response time.
+
+![Sample lead audit with coverage, filters and next steps](docs/audit.png)
+
+The browser holds selected files in memory. Start over to clear the audit. Downloads remain on your device. See [matching rules and limits](docs/ARCHITECTURE.md#browser-audit).
+
+The [landing page](http://127.0.0.1:8080/#demo) also compares a blind retry with the worker’s recovery policy using synthetic CRM responses. Stop the site before starting the API on the same port.
 
 For a terminal-only comparison, run `go run ./cmd/relay demo`.
 
 ## Roadmap
 
-- **Available locally** — interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review, tenant statistics and a browser delivery inbox. The destination is a loopback CRM simulator.
-- **Next** — authenticated operator review and audited rechecks from the inbox.
-- **Then** — a continuously running worker with graceful shutdown.
+- **Available locally** — browser lead audit, downloadable findings, interactive demo, durable intake, duplicate detection, crash recovery, missing-webhook backfill, CLI review, tenant statistics and a browser delivery inbox. The destination is a loopback CRM simulator.
+- **Next** — validate the column mappings against representative anonymized exports and add comparisons between audits.
+- **Then** — authenticated operator review, audited rechecks and a continuously running worker.
 - **Later** — validate a real CRM’s lookup guarantees in a sandbox before allowing external writes.
 
 Read the [architecture guide](docs/ARCHITECTURE.md) for the limits of recovery and the tenant model.
@@ -37,7 +47,7 @@ go run ./cmd/relay migrate
 go run ./cmd/relay serve
 ```
 
-Open [the delivery inbox](http://127.0.0.1:8080/dashboard). It starts in the `demo` tenant. A fresh database will be empty. If port 8080 is busy, set `RELAY_HTTP_PORT` before starting `serve` and use that port throughout the examples. The standalone `site` command only serves the synthetic demo.
+Open [the delivery inbox](http://127.0.0.1:8080/dashboard). It starts in the `demo` tenant. A fresh database will be empty. If port 8080 is busy, set `RELAY_HTTP_PORT` before starting `serve` and use that port throughout the examples. The standalone `site` command serves the landing page and browser audit without the inbox.
 
 ![Delivery inbox showing synthetic leads in all four states](docs/inbox.png)
 
@@ -195,6 +205,7 @@ The ledger cannot count independent CRM effects. Only the synthetic comparison h
 
 | Request | Meaning |
 | --- | --- |
+| `GET /audit` | Local file comparison and sample report, also available with `site` |
 | `GET /` | Public explanation and synthetic demo, also available with `site` |
 | `GET /dashboard` | Delivery inbox on the intake server |
 | `GET /v1/tenants/{tenant}/deliveries` | Search by lead ID substring with `q`, filter by `state` and use `page` starting at 1. Returns 25 actions per page and counts across matching states. |
@@ -216,6 +227,8 @@ IDs use 1–64 ASCII letters, digits, hyphens or underscores. Use `application/j
 To restrict HTTP intake, status, inbox data and timelines to one tenant, configure both `RELAY_HTTP_TENANT` and `RELAY_HTTP_TOKEN` before starting `serve`. Use a random 32–64 character token from the same alphabet as IDs. Supply it as a Bearer credential in the Authorization header. Missing or incorrect credentials return `401`. A valid credential for another tenant returns `403`. Partial or invalid configuration prevents startup. Health probes remain open. This option does not authenticate local CLI operators or verify webhook signatures. Keep the sandbox private.
 
 ## Verification
+
+Run `node --test tests/audit.test.mjs` with Node 22+ for parsing, matching and export checks. The optional end-to-end test uses Python Playwright. With the site running, install Playwright and its Chromium, Firefox and WebKit browsers in a test environment, then run `python tests/audit_browser.py` with the same port setting. It checks responsive layout, imported files, filters, redacted downloads and network isolation.
 
 The PostgreSQL tests require `RELAY_TEST_DATABASE_URL`. Without it, Go prints skips under `-v`. Each database test creates and removes its own randomly named schema. Point this variable only at a disposable test database where the role can create schemas.
 

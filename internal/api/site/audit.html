@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Free lead leak audit · Relay</title>
+    <link rel="stylesheet" href="/site/style.css" />
+    <link rel="stylesheet" href="/site/audit.css" />
+    <script type="module" src="/site/audit.mjs"></script>
+  </head>
+  <body>
+    <header class="wrap">
+      <a class="brand" href="/"
+        ><svg viewBox="0 0 44 34" aria-hidden="true">
+          <path d="M1 3h41L28 30H17l9-17H7zM8 17h12l-5 9z" /></svg
+        >Relay</a
+      >
+      <a href="/">Back to home</a>
+    </header>
+    <main class="wrap">
+      <noscript>Enable JavaScript to run the audit in your browser.</noscript>
+      <section id="setup">
+        <div class="intro">
+          <div>
+            <h1>Lead leak <em>audit</em></h1>
+            <p>
+              Find out which leads made it into your CRM. Your files stay in
+              this tab. No uploads or sign-up.
+            </p>
+          </div>
+          <img src="/site/courier.png" alt="" />
+        </div>
+        <div class="slip">
+          <strong>Choose your exports</strong
+          ><a href="#sample" id="sample">Try sample data</a>
+        </div>
+        <p class="muted">
+          Use CSV or TSV files with headers. Up to 5 MB and 20,000 rows each.
+        </p>
+        <div id="files"></div>
+        <details>
+          <summary>How should I prepare my files?</summary>
+          <p>
+            Use UTF-8 or UTF-16 with a byte order mark. Include all relevant CRM
+            contacts, even older ones. Export opportunities with one contact ID
+            per row. Check that lead IDs come from the same system. Leave
+            unrelated columns unmapped.
+          </p>
+          <p>
+            Relay trims IDs, ignores email case and strips phone punctuation.
+            Include country codes consistently. For timing, use timestamps with
+            a time zone, like 2026-04-12T14:00:00Z. Creation time cannot tell
+            you when a rep replied.
+          </p>
+        </details>
+        <label class="limit"
+          >Flag creation delays over
+          <input id="minutes" type="number" value="15" min="1" max="10080" />
+          minutes</label
+        >
+        <p id="error" role="alert"></p>
+        <div class="actions">
+          <button class="primary" id="run">Run free audit →</button
+          ><button class="link reset">Clear files</button>
+        </div>
+      </section>
+      <section id="results" hidden>
+        <div class="slip">
+          <h1 tabindex="-1" id="headline">Audit report</h1>
+          <span id="stamp">LOCAL</span>
+        </div>
+        <p id="summary"></p>
+        <div id="counts"></div>
+        <div id="coverage"></div>
+        <p class="muted">
+          Counts can overlap. A dash means no rows could be checked. No match
+          means no match in these files. Check the live CRM before making
+          changes.
+        </p>
+        <div class="actions">
+          <button class="primary" id="download">Download full CSV ↓</button>
+          <button class="link" id="edit">Edit columns</button>
+          <button class="link reset" id="reset">Start over</button>
+        </div>
+        <p class="muted">
+          The CSV includes record numbers and findings. Names, IDs and contact
+          details are excluded.
+        </p>
+        <div class="toolbar">
+          <label
+            >Show
+            <select id="filter"></select></label
+          ><span id="range" role="status"></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Lead row</th>
+              <th>Findings</th>
+              <th>Evidence</th>
+              <th>Next steps</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="muted">
+          Rows count records from 2, skipping blank lines. CRM numbers refer to
+          your contacts export.
+        </p>
+        <div class="actions" id="pages">
+          <button class="link" id="prev">← Previous</button
+          ><button class="link" id="next">Next →</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

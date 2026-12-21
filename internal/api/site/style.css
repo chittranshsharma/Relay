@@ -121,6 +121,9 @@ nav {
   padding: clamp(76px, 9vw, 144px) 0;
   position: relative;
 }
+#how {
+  border-top: 1px solid var(--line);
+}
 .hero div {
   z-index: 1;
 }
@@ -139,7 +142,7 @@ h2 {
   line-height: 1.04;
 }
 h1 {
-  font-size: clamp(42px, 5.65vw, 81px);
+  font-size: clamp(42px, 5.15vw, 73px);
 }
 em {
   color: var(--blue);
@@ -157,7 +160,8 @@ em {
   filter: contrast(1.035);
 }
 .actions {
-  gap: 29px;
+  flex-wrap: wrap;
+  gap: 24px;
   font-weight: 750;
   font-size: 16px;
 }
@@ -366,7 +370,7 @@ pre {
     justify-self: center;
   }
   h1 {
-    font-size: min(11vw, 72px);
+    font-size: min(10.3vw, 72px);
   }
   .hero p {
     max-width: 490px;

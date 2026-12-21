@@ -31,6 +31,7 @@ func routes(s Store, identity *identity) http.Handler {
 	site := newSite(ok)
 	mux.Handle("GET /{$}", site)
 	mux.Handle("GET /site/", site)
+	mux.Handle("GET /audit", site)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		respond(w, 200, map[string]string{"status": "up"})
 	})

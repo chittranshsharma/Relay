@@ -39,6 +39,7 @@ jobs:
           test -z "$(gofmt -l cmd internal)"
           go mod verify
           go mod tidy -diff
+      - run: node --test tests/audit.test.mjs
       - run: go vet ./...
       - run: go test -race -count=1 -v ./...
       - run: go run ./cmd/relay demo

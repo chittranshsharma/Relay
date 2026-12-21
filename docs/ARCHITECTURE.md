@@ -1,5 +1,13 @@
 # How Relay decides whether a lead still needs work
 
+## Browser audit
+
+Both servers embed [the audit](../internal/api/site/audit.html). Its page policy blocks connections and form submissions. The browser reads files into memory and creates a local download from generated labels and record numbers. No customer values are interpolated into HTML or exported. The audit has no storage, CRM writes, AI calls or dependency on the delivery ledger.
+
+[Matching](../internal/api/site/audit-core.mjs) indexes each identifier separately, storing a first record and a count per key to bound work on repeated values. IDs are case sensitive. Email ignores case, and phone matching removes formatting while retaining country digits. One matching key is sufficient when other comparable keys agree. Missing usable keys, conflicts, repeated CRM contact IDs and multiple candidates require review. Repeated source IDs flag every occurrence. Counts describe submissions, so several submissions can match the same person.
+
+Only unambiguous matches contribute to owner, opportunity and delay coverage. Opportunities require a mapped CRM contact ID. Time comparisons require valid timestamps with offsets. Earlier contacts are counted separately. No flags only describes the checks that ran. A match cannot establish delivery of a specific submission, and an absent match cannot authorize a retry.
+
 ## Current boundary
 
 ```text
